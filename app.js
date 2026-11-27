@@ -941,7 +941,11 @@
   }
 
   window.addEventListener('unhandledrejection', (e) => { const r = e.reason; toast('Error: ' + (r && r.message ? r.message : r), 6000); });
-  window.addEventListener('error', (e) => toast('Error: ' + e.message, 6000));
+  // only report errors from this app's own code (ignore browser/extension noise like "Script error.")
+  window.addEventListener('error', (e) => {
+    if (!e.filename || e.message === 'Script error.' || new URL(e.filename, location.href).origin !== location.origin) return;
+    toast('Error: ' + e.message, 6000);
+  });
 
   // test hook
   window.__survey = { Store, go, get ed() { return ed; } };
