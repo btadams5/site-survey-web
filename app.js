@@ -21,6 +21,15 @@
     const [y, m, d] = iso.split('-').map(Number);
     return new Date(y, m - 1, d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   }
+  // Ignore repeat taps while an async action is still running (prevents double saves)
+  function once(fn) {
+    let running = false;
+    return async function (...args) {
+      if (running) return;
+      running = true;
+      try { return await fn.apply(this, args); } finally { running = false; }
+    };
+  }
   let toastTimer;
   function toast(msg, ms = 2600) {
     const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
@@ -408,7 +417,7 @@
 
   // ---------- PROJECT FORM ----------
   async function renderProjectForm(id) {
-    const p = id ? await Store.getProject(id) : { client: '', name: '', date: todayISO(), address: '', surveyor: ls.get('lastSurveyor') || '' };
+    const p = id ? await Store.getProject(id) : { id: uid(), client: '', name: '', date: todayISO(), address: '', surveyor: ls.get('lastSurveyor') || '' };
     setTop(id ? 'Edit Survey Info' : 'New Survey', true);
     let photo = p.photo || null, thumb = p.thumb || null;
     app.innerHTML = '<div class="form"><div class="card">' +
@@ -445,7 +454,7 @@
       };
     };
     drawPhoto();
-    $('#fSave').onclick = async () => {
+    $('#fSave').onclick = once(async () => {
       const v = { client: $('#fClient').value.trim(), name: $('#fName').value.trim(), date: $('#fDate').value, address: $('#fAddr').value.trim(), surveyor: $('#fWho').value.trim() };
       v.photo = photo; v.thumb = thumb;
       const missing = [['photo', 'Building photo'], ['client', 'Client name'], ['name', 'Project name'], ['date', 'Date'], ['address', 'Project address'], ['surveyor', 'Your name']].filter(([k]) => !v[k]).map(x => x[1]);
@@ -456,7 +465,7 @@
       Backup.markDirty(proj.id);
       ls.set('lastSurveyor', v.surveyor);
       go({ name: 'project', id: proj.id });
-    };
+    });
   }
   function field(id, label, value, type, ph = '') {
     const mic = type === 'text' ? micHTML(id) : '';
@@ -516,7 +525,7 @@
 
   // ---------- ITEM TYPES: single, multiple (several areas in one photo), parent (group) ----------
   const kindOf = (it) => (it && it.kind) || 'single';
-  const letter = (i) => String.fromCharCode(65 + i);
+  const letter = (i) => { let s = ''; i += 1; while (i > 0) { const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; };
   const AREA_COLORS = ['#E3001B', '#00A3FF', '#FFD400', '#22C55E', '#FF7A00', '#C026D3', '#14B8A6', '#F472B6'];
   const areaColor = (i) => AREA_COLORS[i % AREA_COLORS.length];
   const dimText = (a) => (a.width || a.height) ? (a.width || '?') + ' × ' + (a.height || '?') : 'not sized yet';
@@ -594,7 +603,7 @@
       ($('#gTake') || $('#gRetake')).onclick = async () => { const shot = await pickPhoto(); if (shot) { photo = shot.photo; thumb = shot.thumb; drawPhoto(); $('#gErr').textContent = ''; } };
     };
     drawPhoto();
-    $('#gSave').onclick = async () => {
+    $('#gSave').onclick = once(async () => {
       const name = $('#gName').value.trim();
       const miss = []; if (!photo) miss.push('Photo'); if (!name) miss.push('Name');
       if (miss.length) { $('#gErr').textContent = 'Please fill in: ' + miss.join(', '); return; }
@@ -603,7 +612,7 @@
       await Store.putItem(g); Backup.markDirty(projectId);
       toast('Saved "' + name + '"');
       go({ name: 'project', id: projectId, addTo: isNew ? g.id : null });
-    };
+    });
     if ($('#gDel')) $('#gDel').onclick = async () => {
       const kids = (await Store.items(projectId)).filter(x => x.parentId === g.id);
       if (!(await confirmBox('Delete parent item?', 'Delete "' + g.name + '"' + (kids.length ? ' and the ' + kids.length + ' item(s) under it' : '') + '? This cannot be undone.', 'Delete', 'Cancel', true))) return;
@@ -925,7 +934,7 @@
         const k = Math.min(1, MAX_PHOTO / Math.max(w, h));
         w = Math.round(w * k); h = Math.round(h * k);
         const c = document.createElement('canvas'); c.width = w; c.height = h;
-        c.getContext('2d').drawImage(im, 0, 0, w, h);
+        const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(im, 0, 0, w, h);
         URL.revokeObjectURL(url);
         res(c.toDataURL('image/jpeg', 0.88));
       };
@@ -1217,7 +1226,8 @@
   }
 
   // ---- save ----
-  async function saveItem(next) {
+  const saveItem = once(saveItemNow);
+  async function saveItemNow(next) {
     const it = ed.item;
     if (!it.photo) { infoBox('Photo required', 'Take a photo of the item first.'); return; }
     if (!it.name) { if (!(await askName())) return; }
@@ -1298,10 +1308,35 @@
   async function buildPDF(p, items, progress = () => {}) {
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ unit: 'pt', format: 'letter', compress: true });
+    // The built-in PDF fonts only cover Western characters (WinAnsi). Drop anything else
+    // (emoji, symbols) so it doesn't print as garbage; curly quotes, accents, ½, ° etc. are kept.
+    const WIN_EXTRA = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
+    const SWAP = { '\u2032': "'", '\u2033': '"', '\u2034': "'''", '\u2044': '/', '\u2153': '1/3', '\u2154': '2/3', '\u215B': '1/8', '\u215C': '3/8', '\u215D': '5/8', '\u215E': '7/8',
+      '\u2248': '~', '\u2264': '<=', '\u2265': '>=', '\u2212': '-', '\u2011': '-', '\u00A0': ' ', '\u2009': ' ', '\u2713': 'Yes', '\u2714': 'Yes', '\u2717': 'No', '\u2192': '->', '\u2190': '<-' };
+    const pdfSafe = (t) => String(t == null ? '' : t).normalize('NFC')
+      .replace(/[\u2032\u2033\u2034\u2044\u2153\u2154\u215B-\u215E\u2248\u2264\u2265\u2212\u2011\u00A0\u2009\u2713\u2714\u2717\u2192\u2190]/g, c => SWAP[c])
+      .split('').filter(c => c.charCodeAt(0) <= 255 || WIN_EXTRA.includes(c)).join('').replace(/ {2,}/g, '  ');
+    const _text = doc.text.bind(doc), _split = doc.splitTextToSize.bind(doc);
+    doc.text = (t, ...a) => _text(Array.isArray(t) ? t.map(pdfSafe) : pdfSafe(t), ...a);
+    doc.splitTextToSize = (t, ...a) => _split(pdfSafe(t), ...a);
     const PW = 612, PH = 792, M = 40;
     const logo = await logoData();
     const red = [175, 30, 45], gray = [120, 121, 123], ink = [29, 29, 31];
 
+    // Shorten text to fit a width (adds …) and cap wrapped text to a number of lines
+    const fitOne = (text, maxW) => {
+      let t = String(text || '');
+      if (doc.getTextWidth(t) <= maxW) return t;
+      while (t.length > 1 && doc.getTextWidth(t + '…') > maxW) t = t.slice(0, -1);
+      return t.trimEnd() + '…';
+    };
+    const capLines = (lines, n, maxW) => {
+      if (lines.length <= n) return lines;
+      const out = lines.slice(0, n);
+      out[n - 1] = fitOne(out[n - 1] + ' …', maxW);
+      if (!out[n - 1].endsWith('…')) out[n - 1] += '…';
+      return out;
+    };
     const headName = (p.client ? p.client + '  —  ' : '') + p.name;
     const outline = buildOutline(items);
     const imgDims = (src) => new Promise(res => { const im = new Image(); im.onload = () => res({ w: im.naturalWidth, h: im.naturalHeight }); im.onerror = () => res(null); im.src = src; });
@@ -1339,23 +1374,31 @@
     doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(...red);
     doc.text('SITE SURVEY', PW / 2, y, { align: 'center' }); y += 34;
     doc.setFontSize(26); doc.setTextColor(...ink);
-    doc.splitTextToSize(p.client || p.name, PW - 2 * M - 40).forEach(l => { doc.text(l, PW / 2, y, { align: 'center' }); y += 32; });
+    capLines(doc.splitTextToSize(p.client || p.name, PW - 2 * M - 40), 3, PW - 2 * M - 40).forEach(l => { doc.text(l, PW / 2, y, { align: 'center' }); y += 32; });
     if (p.client) {
       doc.setFont('helvetica', 'normal'); doc.setFontSize(19); doc.setTextColor(...gray);
-      doc.splitTextToSize(p.name, PW - 2 * M - 40).forEach(l => { doc.text(l, PW / 2, y - 4, { align: 'center' }); y += 24; });
+      capLines(doc.splitTextToSize(p.name, PW - 2 * M - 40), 2, PW - 2 * M - 40).forEach(l => { doc.text(l, PW / 2, y - 4, { align: 'center' }); y += 24; });
     }
     y += 20;
     const rows = [['Client', p.client || '—'], ['Project', p.name], ['Date', fmtDate(p.date)], ['Address', p.address], ['Surveyed by', p.surveyor], ['Items surveyed', String(measuredCount)]];
     rows.forEach(([k, v]) => {
+      if (y > PH - 100) { footer(); doc.addPage(); y = 70; }
       doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...gray); doc.text(k.toUpperCase(), 130, y);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(13); doc.setTextColor(...ink);
-      const lines = doc.splitTextToSize(v, PW - 270 - M); doc.text(lines, 260, y); y += 22 * Math.max(1, lines.length) + 6;
+      const lines = capLines(doc.splitTextToSize(v, PW - 270 - M), 3, PW - 270 - M); doc.text(lines, 260, y); y += 22 * Math.max(1, lines.length) + 6;
     });
     y += 16;
     doc.setDrawColor(220); doc.setLineWidth(0.75); doc.line(150, y, PW - 150, y); y += 26;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...red); doc.text('ITEMS', 150, y); y += 20;
     doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5); doc.setTextColor(...ink);
-    const coverLine = (text, x) => { if (y > PH - 80) { footer(); doc.addPage(); y = 70; } doc.text(text, x, y, { maxWidth: PW - 150 - x }); y += 18; };
+    const coverLine = (text, x) => {
+      if (y > PH - 80) {
+        footer(); doc.addPage(); y = 70;
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...red); doc.text('ITEMS (continued)', 150, y); y += 20;
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5); doc.setTextColor(...ink);
+      }
+      doc.text(fitOne(text, PW - 150 - x), x, y); y += 18;
+    };
     outline.forEach(n => {
       const k = kindOf(n.it), cnt = (n.it.areas || []).length;
       coverLine(n.label + '.  ' + n.it.name + (k === 'multi' ? '  (' + cnt + ' items)' : ''), 150);
@@ -1367,14 +1410,14 @@
     const pageHead = (right) => {
       if (logo) { const lh = 30, lw = lh * logo.w / logo.h; doc.addImage(logo.url, 'JPEG', M, 26, lw, lh); }
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...gray);
-      doc.text(headName, PW - M, 38, { align: 'right', maxWidth: 330 });
-      doc.text(right, PW - M, 51, { align: 'right' });
+      doc.text(fitOne(headName, 330), PW - M, 38, { align: 'right' });
+      doc.text(fitOne(right, 330), PW - M, 51, { align: 'right' });
       doc.setFillColor(...red); doc.rect(M, 66, PW - 2 * M, 3, 'F');
     };
     const parentBlock = async (pn, yy) => {
       const g = pn.it, bw = 130, bh = 96, tx = M + bw + 26, tw = PW - M - tx - 12;
       doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
-      const desc = g.notes ? doc.splitTextToSize(g.notes, tw).slice(0, 5) : [];
+      const desc = g.notes ? capLines(doc.splitTextToSize(g.notes, tw), 8, tw) : [];
       const h = Math.max(bh + 16, 52 + desc.length * 13 + 12);
       doc.setFillColor(246, 246, 247); doc.rect(M, yy, PW - 2 * M, h, 'F');
       doc.setFillColor(...red); doc.rect(M, yy, 4, h, 'F');
@@ -1393,7 +1436,7 @@
     const areaRows = (node) => (node.it.areas || []).map((a, i) => {
       doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
       const cells = [node.label + letter(i), a.width || '—', a.height || '—', a.notes || ''];
-      const wrapped = cells.map((t, k) => doc.splitTextToSize(String(t), aCols[k].w - 12));
+      const wrapped = cells.map((t, k) => k === 3 ? doc.splitTextToSize(String(t), aCols[k].w - 12) : capLines(doc.splitTextToSize(String(t), aCols[k].w - 12), 3, aCols[k].w - 12));
       return { i, wrapped, h: Math.max(...wrapped.map(w => w.length)) * 12.5 + 12 };
     });
 
@@ -1412,11 +1455,11 @@
       if (pg.parentNode) yy = await parentBlock(pg.parentNode, yy);
       yy += 6;
       doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...ink);
-      const title = doc.splitTextToSize(pg.label + '.  ' + it.name, PW - 2 * M);
+      const title = capLines(doc.splitTextToSize(pg.label + '.  ' + it.name, PW - 2 * M), 3, PW - 2 * M);
       doc.text(title, M, yy); yy += 22 * title.length + 6;
       if (!multi && (it.width || it.height)) {
         doc.setFont('helvetica', 'normal'); doc.setFontSize(12); doc.setTextColor(...gray);
-        doc.text('Width: ' + (it.width || '—') + '     Height: ' + (it.height || '—'), M, yy - 4); yy += 14;
+        doc.text(fitOne('Width: ' + (it.width || '—') + '     Height: ' + (it.height || '—'), PW - 2 * M), M, yy - 4); yy += 14;
       }
 
       doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5);
@@ -1425,7 +1468,7 @@
       const rowsA = multi ? areaRows(pg) : [];
       const tableH = multi ? 22 + rowsA.reduce((a, r) => a + r.h, 0) + 24 : 0;
       const maxW = PW - 2 * M, maxH = Math.max(220, PH - 70 - yy - notesH - tableH - 10);
-      const img = await compositeSized(it, 1800, 0.85);
+      const img = await compositeSized(it, 1600, 0.82);
       const s = Math.min(maxW / img.w, maxH / img.h);
       const iw = img.w * s, ih = img.h * s;
       doc.addImage(img.url, 'JPEG', M + (maxW - iw) / 2, yy, iw, ih);
@@ -1438,22 +1481,32 @@
           doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(255, 255, 255);
           let x = M; aCols.forEach(c => { doc.text(c.h, x + 6, yy + 15); x += c.w; }); yy += 22;
         };
-        if (yy + 22 + (rowsA[0] ? rowsA[0].h : 0) > PH - 64) { footer(); doc.addPage(); pageHead('Item ' + pg.label + ' (continued)'); yy = 90; }
+        const firstH = rowsA[0] ? Math.min(rowsA[0].h, 3 * 12.5 + 12) : 0;
+        if (yy + 22 + firstH > PH - 64) { footer(); doc.addPage(); pageHead('Item ' + pg.label + ' (continued)'); yy = 90; }
         head();
         rowsA.forEach((r, n) => {
-          if (yy + r.h > PH - 64) { footer(); doc.addPage(); pageHead('Item ' + pg.label + ' (continued)'); yy = 90; head(); }
-          if (n % 2 === 1) { doc.setFillColor(246, 246, 247); doc.rect(M, yy, PW - 2 * M, r.h, 'F'); }
-          // colored dot matching the letter on the photo
-          const rgb = parseInt(areaColor(r.i).slice(1), 16);
-          doc.setFillColor(rgb >> 16, (rgb >> 8) & 255, rgb & 255); doc.circle(M + 10, yy + 10.5, 4, 'F');
-          let x = M;
-          r.wrapped.forEach((lines, k) => {
-            doc.setFont('helvetica', k === 0 ? 'bold' : 'normal'); doc.setFontSize(10); doc.setTextColor(...ink);
-            doc.text(lines, x + (k === 0 ? 19 : 6), yy + 15, { lineHeightFactor: 1.25 });
-            x += aCols[k].w;
-          });
-          doc.setDrawColor(215); doc.setLineWidth(0.5); doc.line(M, yy + r.h, PW - M, yy + r.h);
-          yy += r.h;
+          // a row taller than the space left is continued on the next page
+          const total = Math.max(...r.wrapped.map(w => w.length));
+          let start = 0;
+          while (start < total) {
+            const fit = Math.floor((PH - 64 - yy - 12) / 12.5);
+            if (fit < 1 || (start === 0 && fit < Math.min(total, 3))) { footer(); doc.addPage(); pageHead('Item ' + pg.label + ' (continued)'); yy = 90; head(); continue; }
+            const cnt = Math.min(fit, total - start), rh = cnt * 12.5 + 12;
+            if (n % 2 === 1) { doc.setFillColor(246, 246, 247); doc.rect(M, yy, PW - 2 * M, rh, 'F'); }
+            if (start === 0) { // colored dot matching the letter on the photo
+              const rgb = parseInt(areaColor(r.i).slice(1), 16);
+              doc.setFillColor(rgb >> 16, (rgb >> 8) & 255, rgb & 255); doc.circle(M + 10, yy + 10.5, 4, 'F');
+            }
+            let x = M;
+            r.wrapped.forEach((lines, k) => {
+              doc.setFont('helvetica', k === 0 ? 'bold' : 'normal'); doc.setFontSize(10); doc.setTextColor(...ink);
+              const part = lines.slice(start, start + cnt);
+              if (part.length) doc.text(part, x + (k === 0 ? 19 : 6), yy + 15, { lineHeightFactor: 1.25 });
+              x += aCols[k].w;
+            });
+            doc.setDrawColor(215); doc.setLineWidth(0.5); doc.line(M, yy + rh, PW - M, yy + rh);
+            yy += rh; start += cnt;
+          }
         });
       }
 
@@ -1461,7 +1514,7 @@
         doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...red); doc.text('NOTES', M, yy); yy += 17;
         doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5); doc.setTextColor(...ink);
         for (const line of notesLines) {
-          if (yy > PH - 64) { footer(); doc.addPage(); yy = 70; doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5); doc.setTextColor(...ink); }
+          if (yy > PH - 64) { footer(); doc.addPage(); pageHead('Item ' + pg.label + ' (continued)'); yy = 96; doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5); doc.setTextColor(...ink); }
           doc.text(line, M, yy); yy += 15;
         }
       }
@@ -1474,7 +1527,7 @@
     const summaryHeader = () => {
       if (logo) { const lh = 30, lw = lh * logo.w / logo.h; doc.addImage(logo.url, 'JPEG', M, 26, lw, lh); }
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...gray);
-      doc.text(headName, PW - M, 38, { align: 'right', maxWidth: 330 });
+      doc.text(fitOne(headName, 330), PW - M, 38, { align: 'right' });
       doc.text('Summary', PW - M, 51, { align: 'right' });
       doc.setFillColor(...red); doc.rect(M, 66, PW - 2 * M, 3, 'F');
     };
@@ -1506,7 +1559,7 @@
       const indent = r.level * 12;
       if (r.head) {
         doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5);
-        const lines = doc.splitTextToSize(r.head, PW - 2 * M - pad * 2 - indent);
+        const lines = capLines(doc.splitTextToSize(r.head, PW - 2 * M - pad * 2 - indent), 2, PW - 2 * M - pad * 2 - indent);
         const rh = lines.length * lineH + pad * 2;
         if (ty + rh + 26 > PH - 64) { footer(); doc.addPage(); summaryHeader(); ty = 90; drawHead(); }
         doc.setFillColor(...r.shade); doc.rect(M, ty, PW - 2 * M, rh, 'F');
@@ -1517,7 +1570,7 @@
         ty += rh; stripe = 0; return;
       }
       doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
-      const wrapped = r.cells.map((t, k) => doc.splitTextToSize(String(t), cols[k].w - pad * 2 - (k === 0 ? indent : 0)));
+      const wrapped = r.cells.map((t, k) => { const w = cols[k].w - pad * 2 - (k === 0 ? indent : 0); return capLines(doc.splitTextToSize(String(t), w), k === 3 ? 12 : 4, w); });
       const rh = Math.max(...wrapped.map(w => w.length)) * lineH + pad * 2;
       if (ty + rh > PH - 64) { footer(); doc.addPage(); summaryHeader(); ty = 90; drawHead(); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); }
       if (stripe++ % 2 === 1) { doc.setFillColor(248, 248, 249); doc.rect(M, ty, PW - 2 * M, rh, 'F'); }
@@ -1547,7 +1600,7 @@
         progress('Adding project photos…');
         const row = [0, 1].map(k => i + k).filter(k => k < extras.length);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
-        const caps = row.map(k => doc.splitTextToSize((k + 1) + '. ' + (extras[k].note || ''), cw - 4).slice(0, 8));
+        const caps = row.map(k => capLines(doc.splitTextToSize((k + 1) + '. ' + (extras[k].note || ''), cw - 4), 10, cw - 4));
         const rowH = boxH + Math.max(...caps.map(capH)) + 14;
         if (ty + rowH > PH - 64) newPage();
         row.forEach((k, c) => {
@@ -1573,7 +1626,8 @@
       doc.text('Page ' + i + ' of ' + n, PW - M, PH - 20, { align: 'right' });
     }
 
-    const fname = ((p.client ? p.client + ' - ' : '') + p.name + ' - Site Survey - ' + p.date).replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120) + '.pdf';
+    // keep the "- Site Survey - date.pdf" ending even when client/project names are very long
+    const fname = ((p.client ? p.client + ' - ' : '') + p.name).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 90).trim() + ' - Site Survey - ' + p.date + '.pdf';
     return { doc, fname };
   }
 
@@ -1585,7 +1639,12 @@
       b.set('Saving PDF…');
       if (Bridge && Bridge.savePdf) {
         const b64 = doc.output('datauristring').split(',')[1];
-        const msg = Bridge.savePdf(b64, fname);
+        let msg;
+        if (Bridge.stageChunk && Bridge.savePdfStaged) {
+          const job = 'pdf' + uid();
+          try { stageToNative(job, 0, fname, 'application/pdf', 'b64', b64); msg = Bridge.savePdfStaged(job, fname); }
+          catch (e) { Bridge.stageDiscard(job); msg = 'The PDF could not be saved: ' + e.message; }
+        } else msg = Bridge.savePdf(b64, fname);
         b.close();
         toast(msg || ('Saved to Downloads as ' + fname), 5000);
       } else if (window.__savePdf) {
@@ -1627,9 +1686,23 @@
   });
 
 
+  // Hand a big string to the Android app in ~1 MB pieces (one giant string can run the WebView out of memory)
+  function stageToNative(jobId, idx, name, mime, enc, str) {
+    const CH = 1 << 20;   // a multiple of 4, so base64 pieces decode on their own
+    let i = 0;
+    do {
+      let end = Math.min(str.length, i + CH);
+      // never split an emoji (surrogate pair) across two text pieces
+      if (enc === 'text' && end < str.length) { const c = str.charCodeAt(end - 1); if (c >= 0xD800 && c <= 0xDBFF) end--; }
+      const err = Bridge.stageChunk(jobId, idx, name, mime, enc, str.slice(i, end));
+      if (err) throw new Error(err);
+      i = end;
+    } while (i < str.length);
+  }
+
   // ---------- WorkDrive backup (Android app) + restore from file ----------
   const Backup = (() => {
-    const canZoho = !!(Bridge && Bridge.zohoUpload);
+    const canZoho = !!(Bridge && (Bridge.zohoUploadStaged || Bridge.zohoUpload));
     const pending = {};
     let seq = 0, running = false, timer = null;
     window.onZohoResult = (id, ok, data) => { const p = pending[id]; if (!p) return; delete pending[id]; ok ? p.res(data) : p.rej(new Error(data || 'Upload failed')); };
@@ -1656,15 +1729,28 @@
 
     async function backupProject(p) {
       const items = await Store.items(p.id);
-      const data = { format: 'sar-bm-site-survey', version: 1, exportedAt: new Date().toISOString(), project: p,
+      // thumbnails are left out (they are rebuilt on restore) to keep the file smaller
+      const proj = Object.assign({}, p); delete proj.thumb;
+      if (proj.extraPhotos) proj.extraPhotos = proj.extraPhotos.map(x => { const c = Object.assign({}, x); delete c.thumb; return c; });
+      const data = { format: 'sar-bm-site-survey', version: 1, exportedAt: new Date().toISOString(), project: proj,
         items: items.map(i => { const c = Object.assign({}, i); delete c.thumb; return c; }) };
       const base = clean((p.client ? p.client + ' - ' : '') + p.name);
-      const files = [{ name: base + ' - survey data.json', mime: 'application/json', b64: b64FromString(JSON.stringify(data)) }];
+      // sent as plain text (not base64) to keep the hand-off to the uploader a third smaller
+      const files = [{ name: base + ' - survey data.json', mime: 'application/json', text: JSON.stringify(data) }];
       if (items.length) {
         const { doc } = await buildPDF(p, items);
         files.push({ name: base + ' - Site Survey.pdf', mime: 'application/pdf', b64: doc.output('datauristring').split(',')[1] });
       }
-      await call('zohoUpload', { path: [p.client || 'No client', p.name], files });
+      const path = [p.client || 'No client', p.name];
+      if (Bridge.stageChunk && Bridge.zohoUploadStaged) {
+        const job = 'bk' + uid();
+        try {
+          files.forEach((f, i) => stageToNative(job, i, f.name, f.mime, f.text != null ? 'text' : 'b64', f.text != null ? f.text : f.b64));
+        } catch (e) { Bridge.stageDiscard(job); throw e; }
+        await new Promise((res, rej) => { const id = 'z' + (++seq); pending[id] = { res, rej }; Bridge.zohoUploadStaged(job, JSON.stringify({ path }), id); });
+      } else {
+        await call('zohoUpload', { path, files });
+      }
     }
 
     async function run() {
@@ -1779,8 +1865,10 @@
         const p = data.project;
         if (!(await confirmBox('Restore survey?', 'Restore "' + (p.client ? p.client + ' — ' : '') + p.name + '" with ' + data.items.length + ' item(s)?', 'Restore', 'Cancel'))) return;
         const b = busy('Restoring…');
+        if (p.photo && !p.thumb) p.thumb = await composite({ photo: p.photo, marks: [] }, 900, 0.8);
+        for (const x of p.extraPhotos || []) if (x.photo && !x.thumb) x.thumb = await composite({ photo: x.photo, marks: [] }, 900, 0.8);
         await Store.putProject(p);
-        for (const it of data.items) { if (!it.thumb) it.thumb = await composite(it, 640, 0.8); await Store.putItem(it); }
+        for (const it of data.items) { if (!it.thumb && it.photo) it.thumb = await composite(it, 640, 0.8); await Store.putItem(it); }
         b.close();
         toast('Survey restored');
         go({ name: 'project', id: p.id });
@@ -1827,7 +1915,7 @@
   }
 
   // test hook
-  window.__survey = { Store, go, get ed() { return ed; } };
+  window.__survey = { Store, go, get ed() { return ed; }, buildPDF, buildOutline, composite, Backup, get view() { return view; } };
 
   go({ name: 'home' });
 })();
