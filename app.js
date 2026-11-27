@@ -1161,7 +1161,10 @@
       h += '<div class="card"><h1>☁ WorkDrive Backup</h1>' +
         '<p class="sub">Connected. Surveys back up automatically to <b>' + esc(st.folderName || st.folderId) + '</b> › Client › Project whenever there is signal.</p>' +
         '<p><b>' + projects.length + '</b> survey(s) on this tablet · <b>' + waiting + '</b> waiting to back up</p>' +
-        '<div class="row"><button class="btn btn-primary" id="bkAll">Back up all surveys now</button><button class="btn btn-danger" id="bkOff">Disconnect</button></div></div>';
+        '<div class="row"><button class="btn btn-primary" id="bkAll">Back up all surveys now</button><button class="btn btn-secondary" id="bkFolder">Change folder</button><button class="btn btn-danger" id="bkOff">Disconnect</button></div></div>';
+    } else if (Backup.canZoho && st.connected) {
+      h += '<div class="card"><h1>☁ Choose a backup folder</h1><p class="sub">Your Zoho account is connected. Pick the WorkDrive folder the surveys should go in.</p>' +
+        '<div class="row"><button class="btn btn-primary" id="bkFolder">Choose folder</button><button class="btn btn-danger" id="bkOff">Disconnect</button></div></div>';
     } else if (Backup.canZoho) {
       h += '<div class="card"><h1>☁ Connect Zoho WorkDrive</h1>' +
         '<p class="sub">One-time setup. After this, every survey backs up automatically.</p>' +
@@ -1169,13 +1172,11 @@
         '<li>On a computer or this tablet, open <a href="https://api-console.zoho.com" target="_blank">api-console.zoho.com</a> and sign in.</li>' +
         '<li>Tap <b>Add Client</b> › <b>Self Client</b> › <b>Create</b>.</li>' +
         '<li>Open the <b>Client Secret</b> tab. Copy the <b>Client ID</b> and <b>Client Secret</b> into the boxes below.</li>' +
-        '<li>Open the <b>Generate Code</b> tab. For <b>Scope</b> paste:<br><code class="scope">WorkDrive.files.ALL,WorkDrive.teamfolders.READ</code><br>Time duration: <b>10 minutes</b>. Description: <b>Site Survey</b>. Tap <b>Create</b>, pick your WorkDrive account if asked, then copy the code into the <b>Code</b> box.</li>' +
-        '<li>In WorkDrive, open the folder backups should go in and copy its web address into <b>WorkDrive folder link</b>.</li>' +
-        '<li>Tap <b>Connect</b> within 10 minutes of making the code.</li></ol>' +
+        '<li>Open the <b>Generate Code</b> tab. For <b>Scope</b> paste:<br><code class="scope">WorkDrive.files.ALL,WorkDrive.teamfolders.READ,WorkDrive.team.READ,WorkDrive.users.READ</code><br>Time duration: <b>10 minutes</b>. Description: <b>Site Survey</b>. Tap <b>Create</b>, pick your WorkDrive account if asked, then copy the code into the <b>Code</b> box.</li>' +
+        '<li>Tap <b>Connect</b> within 10 minutes of making the code, then pick your backup folder from the list.</li></ol>' +
         '<label class="field">Client ID<input type="text" id="zId" autocomplete="off"></label>' +
         '<label class="field">Client Secret<input type="text" id="zSecret" autocomplete="off"></label>' +
         '<label class="field">Code<input type="text" id="zCode" autocomplete="off"></label>' +
-        '<label class="field">WorkDrive folder link<input type="text" id="zFolder" autocomplete="off" placeholder="https://workdrive.zoho.com/…/folders/…"></label>' +
         '<label class="field">Zoho region<select id="zRegion">' + regions.map(r => '<option value="' + r[0] + '">' + r[1] + '</option>').join('') + '</select></label>' +
         '<div class="err" id="zErr"></div><button class="btn btn-primary btn-block" id="zConnect">Connect</button></div>';
     }
@@ -1187,22 +1188,19 @@
 
     const q = (sel) => app.querySelector(sel);
     if (q('#bkAll')) q('#bkAll').onclick = async () => { Backup.queueAll(await Store.allProjects()); toast('Backing up all surveys…'); setTimeout(() => view.name === 'backup' && renderBackup(), 1500); };
+    if (q('#bkFolder')) q('#bkFolder').onclick = () => folderPicker(!st.configured);
     if (q('#bkOff')) q('#bkOff').onclick = async () => {
       if (await confirmBox('Disconnect WorkDrive?', 'Automatic backups will stop. Files already in WorkDrive stay there.', 'Disconnect', 'Cancel', true)) { Bridge.zohoDisconnect(); renderBackup(); }
     };
     if (q('#zConnect')) q('#zConnect').onclick = async () => {
-      const link = q('#zFolder').value.trim();
-      const folderId = folderIdFromLink(link);
-      const args = { clientId: q('#zId').value.trim(), clientSecret: q('#zSecret').value.trim(), code: q('#zCode').value.trim(), region: q('#zRegion').value, folderId };
-      const miss = [['clientId', 'Client ID'], ['clientSecret', 'Client Secret'], ['code', 'Code'], ['folderId', 'WorkDrive folder link']].filter(([k]) => !args[k]).map(x => x[1]);
+      const args = { clientId: q('#zId').value.trim(), clientSecret: q('#zSecret').value.trim(), code: q('#zCode').value.trim(), region: q('#zRegion').value };
+      const miss = [['clientId', 'Client ID'], ['clientSecret', 'Client Secret'], ['code', 'Code']].filter(([k]) => !args[k]).map(x => x[1]);
       if (miss.length) { q('#zErr').textContent = 'Please fill in: ' + miss.join(', '); return; }
       const b = busy('Connecting to WorkDrive…');
       try {
         await Backup.call('zohoConnect', args);
         b.close();
-        await infoBox('Connected', 'WorkDrive backup is on. Your existing surveys will back up now.');
-        Backup.queueAll(await Store.allProjects());
-        renderBackup();
+        folderPicker(true);
       } catch (e) { b.close(); q('#zErr').textContent = e.message; }
     };
     q('#restoreBtn').onclick = () => q('#restoreInput').click();
@@ -1221,6 +1219,36 @@
         go({ name: 'project', id: p.id });
       } catch (err) { infoBox('Could not restore', err.message); }
     };
+  }
+  // Browse WorkDrive Team Folders and pick the backup destination
+  async function folderPicker(firstTime) {
+    setTop('Choose backup folder', true);
+    const trail = [{ kind: 'root', id: '', name: 'Team Folders' }];
+    const show = async () => {
+      const here = trail[trail.length - 1];
+      app.innerHTML = '<div class="form"><div class="card"><h1>Choose backup folder</h1>' +
+        '<div class="crumbs">' + trail.map((t, i) => '<button class="crumb" data-i="' + i + '">' + esc(t.name) + '</button>').join('<span>›</span>') + '</div>' +
+        (here.kind !== 'root' ? '<button class="btn btn-primary btn-block" id="useHere">Use “' + esc(here.name) + '”</button>' : '<p class="sub">Tap a Team Folder to open it.</p>') +
+        '<div id="fl" class="folder-list"><div class="sub" style="padding:14px">Loading…</div></div></div></div>';
+      app.querySelectorAll('.crumb').forEach(c => c.onclick = () => { trail.length = +c.dataset.i + 1; show(); });
+      const use = $('#useHere');
+      if (use) use.onclick = async () => {
+        const label = trail.slice(1).map(t => t.name).join(' › ');
+        Bridge.zohoSetFolder(here.id, label);
+        await infoBox('Backup folder set', 'Surveys will back up to ' + label + ' › Client › Project.' + (firstTime ? ' Your existing surveys will back up now.' : ''));
+        Backup.queueAll(await Store.allProjects());
+        go({ name: 'backup' });
+      };
+      let list;
+      try { list = await Backup.call('zohoBrowse', { kind: here.kind, id: here.id }); }
+      catch (e) { $('#fl').innerHTML = '<div class="err" style="padding:14px">' + esc(e.message) + '</div>'; return; }
+      list.sort((a, b) => (/site survey/i.test(b.name) - /site survey/i.test(a.name)) || a.name.localeCompare(b.name));
+      $('#fl').innerHTML = list.length ? list.map((f, i) =>
+        '<button class="folder" data-i="' + i + '"><span class="ico">📁</span><span class="nm">' + esc(f.name) + (f.team ? '<small>' + esc(f.team) + '</small>' : '') + '</span><span class="go">›</span></button>').join('')
+        : '<div class="sub" style="padding:14px">' + (here.kind === 'root' ? 'No Team Folders found.' : 'No folders inside. You can use this one.') + '</div>';
+      $('#fl').querySelectorAll('.folder').forEach(b => b.onclick = () => { const f = list[+b.dataset.i]; trail.push({ kind: f.kind, id: f.id, name: f.name }); show(); });
+    };
+    show();
   }
   function folderIdFromLink(link) {
     if (!link) return '';

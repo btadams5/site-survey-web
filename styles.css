@@ -109,3 +109,10 @@ main{padding-bottom:max(20px,env(safe-area-inset-bottom))}
 .steps li{margin-bottom:8px}
 code.scope{display:inline-block;background:#f1f1f1;padding:6px 8px;border-radius:6px;font-size:14px;word-break:break-all;user-select:all;margin:4px 0}
 select{width:100%;font-size:18px;padding:14px;border:2px solid #ccc;border-radius:10px;margin-top:6px;background:#fff}
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 14px;color:#888}
+.crumb{border:none;background:none;color:#AF1E2D;font-weight:700;font-size:16px;padding:6px 2px}
+.crumb:last-of-type{color:#1D1D1F}
+.folder-list{margin-top:14px;border-top:1px solid #eee}
+.folder{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:none;border-bottom:1px solid #eee;padding:16px 6px;font-size:17px}
+.folder .nm{flex:1;font-weight:600}.folder small{display:block;color:#888;font-weight:400;font-size:13px}
+.folder .ico{font-size:22px}.folder .go{color:#999;font-size:22px}
