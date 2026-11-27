@@ -37,7 +37,14 @@
     var standalone = window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
     if (!standalone) document.getElementById('installTip').classList.remove('hidden');
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (r) { r.update().catch(function () {}); }).catch(function () {});
+      });
+      // when a newer version takes over, reload once so it shows right away
+      var hadController = !!navigator.serviceWorker.controller, reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (hadController && !reloaded) { reloaded = true; window.location.reload(); }
+      });
     }
   })();
 </script>
