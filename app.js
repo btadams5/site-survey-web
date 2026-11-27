@@ -1,0 +1,949 @@
+/* Signarama Belle Meade — Site Survey app
+   Runs fully offline. Data is kept on the device in IndexedDB. */
+(function () {
+  'use strict';
+
+  const BRAND = { red: '#AF1E2D', gray: '#939496', ink: '#1D1D1F' };
+  const COMPANY_LINE = 'Signarama Belle Meade  •  95 White Bridge Pk., Suite 104, Nashville, TN 37205  •  (615) 891-1012  •  Signarama-BelleMeade.com';
+  const MARK_COLORS = ['#E3001B', '#FFD400', '#FFFFFF', '#00A3FF', '#111111'];
+  const MAX_PHOTO = 2400;           // longest side stored, px
+  const HANDLE_R = 26;              // touch radius for line handles, css px
+  const Bridge = window.AndroidBridge || null;
+
+  // ---------- tiny helpers ----------
+  const $ = (s, r = document) => r.querySelector(s);
+  const app = $('#app');
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+  function fmtDate(iso) {
+    if (!iso) return '';
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  }
+  let toastTimer;
+  function toast(msg, ms = 2600) {
+    const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), ms);
+  }
+  function busy(msg) {
+    const d = document.createElement('div'); d.className = 'busy';
+    d.innerHTML = '<div class="spinner"></div><div class="busy-msg">' + esc(msg) + '</div>';
+    document.body.appendChild(d);
+    return { set: (m) => { d.querySelector('.busy-msg').textContent = m; }, close: () => d.remove() };
+  }
+
+  // ---------- storage (IndexedDB, with in-memory fallback) ----------
+  let dbp, memMode = false;
+  const mem = { projects: new Map(), items: new Map() };
+  const ls = {
+    get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } }
+  };
+  function db() {
+    if (dbp) return dbp;
+    if (window.__FORCE_MEM) { memMode = true; dbp = Promise.resolve(null); return dbp; }
+    dbp = new Promise((res, rej) => {
+      let r;
+      try { r = indexedDB.open('site-survey', 1); } catch (e) { return rej(e); }
+      const t = setTimeout(() => rej(new Error('storage timed out')), 4000);
+      r.onupgradeneeded = () => {
+        const d = r.result;
+        d.createObjectStore('projects', { keyPath: 'id' });
+        const s = d.createObjectStore('items', { keyPath: 'id' });
+        s.createIndex('projectId', 'projectId');
+      };
+      r.onsuccess = () => { clearTimeout(t); res(r.result); };
+      r.onerror = () => { clearTimeout(t); rej(r.error); };
+      r.onblocked = () => { clearTimeout(t); rej(new Error('storage blocked')); };
+    }).catch(e => {
+      memMode = true;
+      console.warn('IndexedDB unavailable, using memory:', e);
+      setTimeout(() => toast('This browser blocks saving — surveys last only until the page is closed.', 5000), 300);
+      return null;
+    });
+    return dbp;
+  }
+  async function tx(store, mode, fn) {
+    const d = await db();
+    return new Promise((res, rej) => {
+      const t = d.transaction(store, mode);
+      const s = t.objectStore(store);
+      let out;
+      Promise.resolve(fn(s)).then(v => { out = v; });
+      t.oncomplete = () => res(out);
+      t.onerror = () => rej(t.error);
+      t.onabort = () => rej(t.error || new Error('Storage aborted'));
+    });
+  }
+  const reqP = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
+  async function useMem() { await db(); return memMode; }
+  const Store = {
+    async allProjects() { if (await useMem()) return [...mem.projects.values()].map(clone); return tx('projects', 'readonly', s => reqP(s.getAll())); },
+    async getProject(id) { if (await useMem()) return clone(mem.projects.get(id)); return tx('projects', 'readonly', s => reqP(s.get(id))); },
+    async putProject(p) { if (await useMem()) { mem.projects.set(p.id, clone(p)); return; } return tx('projects', 'readwrite', s => reqP(s.put(p))); },
+    async getItem(id) { if (await useMem()) return clone(mem.items.get(id)); return tx('items', 'readonly', s => reqP(s.get(id))); },
+    async putItem(it) { if (await useMem()) { mem.items.set(it.id, clone(it)); return; } return tx('items', 'readwrite', s => reqP(s.put(it))); },
+    async deleteItem(id) { if (await useMem()) { mem.items.delete(id); return; } return tx('items', 'readwrite', s => reqP(s.delete(id))); },
+    async items(projectId) {
+      let list;
+      if (await useMem()) list = [...mem.items.values()].filter(i => i.projectId === projectId).map(clone);
+      else list = await tx('items', 'readonly', s => reqP(s.index('projectId').getAll(projectId)));
+      return list.sort((a, b) => a.seq - b.seq);
+    },
+    async deleteProject(id) {
+      const its = await Store.items(id);
+      if (await useMem()) { its.forEach(i => mem.items.delete(i.id)); mem.projects.delete(id); return; }
+      await tx('items', 'readwrite', s => Promise.all(its.map(i => reqP(s.delete(i.id)))));
+      await tx('projects', 'readwrite', s => reqP(s.delete(id)));
+    }
+  };
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  // ---------- modals ----------
+  function modal({ title, body = '', buttons = [], onOpen }) {
+    return new Promise(resolve => {
+      const back = document.createElement('div');
+      back.className = 'modal-back';
+      back.innerHTML = '<div class="modal" role="dialog">' + (title ? '<h2>' + esc(title) + '</h2>' : '') + body +
+        '<div class="row">' + buttons.map((b, i) => '<button class="btn ' + (b.cls || 'btn-secondary') + '" data-i="' + i + '">' + b.label + '</button>').join('') + '</div></div>';
+      $('#modalRoot').appendChild(back);
+      const close = (v) => { back.remove(); modal.open = modal.open.filter(x => x !== api); resolve(v); };
+      const api = { close, el: back };
+      modal.open = modal.open || []; modal.open.push(api);
+      back.querySelectorAll('.row > button[data-i]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const b = buttons[+btn.dataset.i];
+          if (b.validate && !b.validate(back)) return;
+          close(b.value !== undefined ? (typeof b.value === 'function' ? b.value(back) : b.value) : b.label);
+        });
+      });
+      if (onOpen) onOpen(back, close);
+    });
+  }
+  modal.open = [];
+  const confirmBox = (title, msg, yes = 'Yes', no = 'Cancel', danger = false) =>
+    modal({ title, body: '<p>' + esc(msg) + '</p>', buttons: [{ label: no, value: false }, { label: yes, cls: danger ? 'btn-danger' : 'btn-primary', value: true }] });
+  const infoBox = (title, msg, ok = 'OK') => modal({ title, body: '<p>' + esc(msg) + '</p>', buttons: [{ label: ok, cls: 'btn-primary', value: true }] });
+
+  function promptText({ title, message = '', value = '', placeholder = '', okLabel = 'Save', required = true, cancel = 'Cancel', extra }) {
+    const body = (message ? '<p>' + esc(message) + '</p>' : '') +
+      '<div class="input-mic"><input type="text" id="pmt" value="' + esc(value) + '" placeholder="' + esc(placeholder) + '">' + micHTML('pmt') + '</div><div class="err" id="pmtErr"></div>';
+    const buttons = [];
+    if (extra) buttons.push(extra);
+    if (cancel) buttons.push({ label: cancel, value: null });
+    buttons.push({
+      label: okLabel, cls: 'btn-primary',
+      validate: (el) => { const v = $('#pmt', el).value.trim(); if (required && !v) { $('#pmtErr', el).textContent = 'This is required.'; return false; } return true; },
+      value: (el) => $('#pmt', el).value.trim()
+    });
+    return modal({
+      title, body, buttons, onOpen: (el) => {
+        const inp = $('#pmt', el); wireMics(el);
+        setTimeout(() => inp.focus(), 60);
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') el.querySelector('.btn-primary').click(); });
+      }
+    });
+  }
+
+  // ---------- dictation (speech to text) ----------
+  const webSpeech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const dictationAvailable = !window.__NO_DICTATION && (!!(Bridge && Bridge.startDictation) || !!webSpeech);
+  let dictTarget = null;
+  function micHTML(targetId) {
+    return dictationAvailable ? '<button type="button" class="mic-btn" data-mic="' + targetId + '" aria-label="Dictate">🎤</button>' : '';
+  }
+  function insertDictation(text) {
+    const el = dictTarget; dictTarget = null;
+    document.querySelectorAll('.mic-btn.listening').forEach(b => b.classList.remove('listening'));
+    if (!el || !text) return;
+    const cur = el.value;
+    el.value = cur + (cur && !/\s$/.test(cur) ? ' ' : '') + text;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  window.onDictation = (text) => insertDictation(text);
+  window.onDictationError = (msg) => { insertDictation(''); if (msg) toast(msg); };
+  function wireMics(root) {
+    root.querySelectorAll('[data-mic]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = document.getElementById(btn.dataset.mic);
+        dictTarget = target; btn.classList.add('listening');
+        if (Bridge && Bridge.startDictation) { Bridge.startDictation(); return; }
+        try {
+          const r = new webSpeech(); r.lang = 'en-US'; r.interimResults = false;
+          r.onresult = (e) => insertDictation(e.results[0][0].transcript);
+          r.onerror = () => window.onDictationError('Could not hear that — try again.');
+          r.onend = () => btn.classList.remove('listening');
+          r.start();
+        } catch (e) { window.onDictationError('Dictation is not available.'); }
+      });
+    });
+  }
+
+  // ---------- navigation ----------
+  let view = { name: 'home' };
+  let leaveGuard = null;   // async fn returning true if OK to leave
+  const backBtn = $('#backBtn');
+  function setTop(title, showBack) {
+    $('#topTitle').textContent = title || 'Site Survey';
+    backBtn.classList.toggle('hidden', !showBack);
+  }
+  async function go(v) {
+    if (leaveGuard) { const ok = await leaveGuard(); if (!ok) return; }
+    leaveGuard = null; teardownEditor();
+    view = v;
+    if (v.name === 'home') return renderHome();
+    if (v.name === 'projectForm') return renderProjectForm(v.id);
+    if (v.name === 'project') return renderProject(v.id);
+    if (v.name === 'item') return renderItem(v.projectId, v.itemId);
+  }
+  function parentOf(v) {
+    if (v.name === 'item') return { name: 'project', id: v.projectId };
+    if (v.name === 'projectForm' && v.id) return { name: 'project', id: v.id };
+    return { name: 'home' };
+  }
+  backBtn.addEventListener('click', () => goBack());
+  function goBack() {
+    if (modal.open.length) return true;           // ignore while a dialog is up
+    if (view.name === 'home') return false;
+    go(parentOf(view)); return true;
+  }
+  // Called by the Android back button. Returns "true" if handled.
+  window.appBack = () => (goBack() ? 'true' : 'false');
+
+  // ---------- HOME ----------
+  async function renderHome() {
+    setTop('Site Survey', false);
+    const projects = (await Store.allProjects()).sort((a, b) => b.created - a.created);
+    const counts = {};
+    for (const p of projects) counts[p.id] = (await Store.items(p.id)).length;
+    app.innerHTML =
+      '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:18px">' +
+      '<div><h1>Site Surveys</h1><p class="sub" style="margin:0">Start a new survey or open a saved one.</p></div>' +
+      '<button class="btn btn-primary" id="newProj">＋ New Survey</button></div>' +
+      (projects.length ? '<div class="list">' + projects.map(p =>
+        '<div class="card proj" data-id="' + p.id + '"><h3>' + esc(p.name) + '</h3><div class="meta">' +
+        esc(fmtDate(p.date)) + '<br>' + esc(p.address) + '<br>Surveyed by ' + esc(p.surveyor) + '<br><b>' + counts[p.id] + ' item' + (counts[p.id] === 1 ? '' : 's') + '</b></div></div>').join('') + '</div>'
+        : '<div class="card empty"><h2>No surveys yet</h2><p>Tap <b>New Survey</b> to get started.</p></div>');
+    $('#newProj').onclick = () => go({ name: 'projectForm' });
+    app.querySelectorAll('.proj').forEach(c => c.onclick = () => go({ name: 'project', id: c.dataset.id }));
+  }
+
+  // ---------- PROJECT FORM ----------
+  async function renderProjectForm(id) {
+    const p = id ? await Store.getProject(id) : { name: '', date: todayISO(), address: '', surveyor: ls.get('lastSurveyor') || '' };
+    setTop(id ? 'Edit Survey Info' : 'New Survey', true);
+    app.innerHTML = '<div class="form"><div class="card">' +
+      '<h1>' + (id ? 'Edit Survey Info' : 'New Site Survey') + '</h1><p class="sub">All fields are required.</p>' +
+      field('fName', 'Project name', p.name, 'text', 'e.g. Hillsboro Village Apartments') +
+      field('fDate', 'Date', p.date, 'date') +
+      field('fAddr', 'Project address', p.address, 'text', 'Street, city, state') +
+      field('fWho', 'Your name (surveyor)', p.surveyor, 'text') +
+      '<div class="err" id="fErr"></div>' +
+      '<button class="btn btn-primary btn-block" id="fSave">' + (id ? 'Save Changes' : 'Create Survey') + '</button></div></div>';
+    wireMics(app);
+    $('#fSave').onclick = async () => {
+      const v = { name: $('#fName').value.trim(), date: $('#fDate').value, address: $('#fAddr').value.trim(), surveyor: $('#fWho').value.trim() };
+      const missing = [['name', 'Project name'], ['date', 'Date'], ['address', 'Project address'], ['surveyor', 'Your name']].filter(([k]) => !v[k]).map(x => x[1]);
+      if (missing.length) { $('#fErr').textContent = 'Please fill in: ' + missing.join(', '); return; }
+      const proj = Object.assign({}, p, v, { id: p.id || uid(), created: p.created || Date.now() });
+      try { await Store.putProject(proj); }
+      catch (e) { $('#fErr').textContent = 'Could not save: ' + (e && e.message ? e.message : e); return; }
+      ls.set('lastSurveyor', v.surveyor);
+      go({ name: 'project', id: proj.id });
+    };
+  }
+  function field(id, label, value, type, ph = '') {
+    const mic = type === 'text' ? micHTML(id) : '';
+    return '<label class="field">' + esc(label) + ' <span class="req">*</span><div class="input-mic"><input id="' + id + '" type="' + type + '" value="' + esc(value) + '" placeholder="' + esc(ph) + '">' + mic + '</div></label>';
+  }
+
+  // ---------- PROJECT PAGE ----------
+  async function renderProject(id) {
+    const p = await Store.getProject(id);
+    if (!p) return go({ name: 'home' });
+    const items = await Store.items(id);
+    setTop(p.name, true);
+    app.innerHTML =
+      '<div class="card proj-head"><div><h1>' + esc(p.name) + '</h1><div class="meta">' + esc(fmtDate(p.date)) + '<br>' + esc(p.address) + '<br>Surveyed by ' + esc(p.surveyor) + '</div></div>' +
+      '<div class="row"><button class="btn btn-secondary" id="editP">Edit Info</button>' +
+      '<button class="btn btn-secondary" id="pdfP"' + (items.length ? '' : ' disabled') + '>⤓ Save as PDF</button>' +
+      '<button class="btn btn-primary" id="newItem">＋ New Item</button></div></div>' +
+      '<h2>Survey Items (' + items.length + ')</h2>' +
+      (items.length ? '<div class="list">' + items.map((it, i) =>
+        '<div class="card item-card" data-id="' + it.id + '"><img src="' + (it.thumb || it.photo) + '" alt=""><div class="body"><div class="num">ITEM ' + (i + 1) + '</div><div class="name">' + esc(it.name) + '</div><div class="notes">' + esc(it.notes || '') + '</div></div></div>').join('') + '</div>'
+        : '<div class="card empty"><h2>No items yet</h2><p>Tap <b>New Item</b> to photograph and measure the first item.</p></div>') +
+      '<div style="margin-top:30px;text-align:center"><button class="btn btn-ghost" id="delP">Delete this survey</button></div>';
+    $('#editP').onclick = () => go({ name: 'projectForm', id });
+    $('#newItem').onclick = () => go({ name: 'item', projectId: id });
+    $('#pdfP').onclick = () => exportPDF(p, items);
+    $('#delP').onclick = async () => {
+      if (await confirmBox('Delete survey?', 'This permanently deletes "' + p.name + '" and all ' + items.length + ' item(s). This cannot be undone.', 'Delete', 'Cancel', true)) {
+        await Store.deleteProject(id); toast('Survey deleted'); go({ name: 'home' });
+      }
+    };
+    app.querySelectorAll('.item-card').forEach(c => c.onclick = () => go({ name: 'item', projectId: id, itemId: c.dataset.id }));
+  }
+
+  // ---------- ITEM EDITOR ----------
+  let ed = null;
+  function teardownEditor() {
+    if (!ed) return;
+    window.removeEventListener('resize', ed.onResize);
+    if (ed.ro) ed.ro.disconnect();
+    ed = null;
+  }
+
+  async function renderItem(projectId, itemId) {
+    const p = await Store.getProject(projectId);
+    let item, isNew = !itemId;
+    if (itemId) item = await Store.getItem(itemId);
+    if (!item) { isNew = true; item = { id: uid(), projectId, name: '', photo: null, imgW: 0, imgH: 0, marks: [], notes: '', created: Date.now() }; }
+    const existing = await Store.items(projectId);
+    const itemNo = isNew ? existing.length + 1 : existing.findIndex(x => x.id === item.id) + 1;
+    setTop(p.name + ' — Item ' + itemNo, true);
+
+    ed = {
+      p, item, isNew, itemNo, stage: isNew ? 'photo' : 'notes', tool: null, color: MARK_COLORS[0],
+      selected: -1, drag: null, img: null, dirty: false, fit: null
+    };
+
+    app.innerHTML =
+      '<div class="editor">' +
+      '<div class="photo-pane" id="pane">' +
+      '<div class="photo-empty" id="photoEmpty"><div style="font-size:60px">📷</div><h2 style="color:#fff">Item ' + itemNo + ': take a photo</h2><div>A photo is required for every survey item.</div><button class="btn btn-primary" id="takePhoto">Take Photo</button></div>' +
+      '<canvas id="cv" class="hidden"></canvas>' +
+      '<div class="float-bar hidden" id="floatBar"></div>' +
+      '</div>' +
+      '<div class="side-pane" id="side"></div></div>';
+
+    $('#takePhoto').onclick = () => takePhoto();
+    ed.onResize = () => layoutCanvas();
+    window.addEventListener('resize', ed.onResize);
+    if (window.ResizeObserver) { ed.ro = new ResizeObserver(() => layoutCanvas()); ed.ro.observe($('#pane')); }
+    setupCanvasInput();
+
+    leaveGuard = async () => {
+      if (!ed || !ed.dirty) return true;
+      return confirmBox(ed.isNew ? 'Discard this item?' : 'Discard changes?', ed.isNew ? 'This item has not been saved. Leave and discard it?' : 'You have unsaved changes to this item. Leave without saving?', 'Discard', 'Keep Editing', true);
+    };
+
+    if (item.photo) await loadPhoto(item.photo);
+    renderSide();
+  }
+
+  function renderSide() {
+    const side = $('#side'); if (!side || !ed) return;
+    const it = ed.item, st = ed.stage;
+    let h = '';
+    h += '<div class="card"><div class="item-name-display"><span>' + (it.name ? esc(it.name) : '<span style="color:#999">Item ' + ed.itemNo + '</span>') + '</span>' +
+      (it.name ? '<button class="btn btn-secondary" id="renameBtn">Rename</button>' : '') + '</div>' +
+      (it.photo ? '<button class="btn btn-ghost" id="retakeBtn" style="padding:6px 0;min-height:0">↻ Retake photo</button>' : '') + '</div>';
+
+    if (st === 'mark' || st === 'notes') {
+      h += '<div class="card"><b>Measurement marks</b><div class="tools" style="margin-top:10px">' +
+        '<button class="tool' + (ed.tool === 'line' ? ' active' : '') + '" data-tool="line">📏 Draw Line</button>' +
+        '<button class="tool' + (ed.tool === 'text' ? ' active' : '') + '" data-tool="text">🔤 Text</button></div>' +
+        '<div class="colors">' + MARK_COLORS.map(c => '<button class="swatch' + (c === ed.color ? ' active' : '') + '" data-color="' + c + '" style="background:' + c + '"></button>').join('') + '</div>' +
+        '<div class="hint">' + toolHint() + '</div></div>';
+    }
+    if (st === 'mark') {
+      h += '<div class="actions"><button class="btn btn-primary btn-block" id="doneMarks">Done Marking → Notes</button></div>';
+    }
+    if (st === 'notes') {
+      h += '<div class="card"><b>Size</b> <span style="color:#777;font-weight:400">(for the summary table)</span>' +
+        '<div class="dims"><label>Width<input type="text" id="dimW" value="' + esc(it.width || '') + '" placeholder="e.g. 96&quot;"></label>' +
+        '<label>Height<input type="text" id="dimH" value="' + esc(it.height || '') + '" placeholder="e.g. 60&quot;"></label></div></div>';
+      h += '<div class="card"><b>Notes</b> <span style="color:#777;font-weight:400">(optional)</span>' +
+        '<div class="input-mic"><textarea id="notes" rows="5" placeholder="Unique features, materials, mounting, access, power…">' + esc(it.notes || '') + '</textarea>' + micHTML('notes') + '</div></div>' +
+        '<div class="actions">' +
+        '<button class="btn btn-primary btn-block" id="saveNext">Save and Create Next Item</button>' +
+        '<button class="btn btn-secondary btn-block" id="finish">Finish</button>' +
+        (!ed.isNew ? '<button class="btn btn-ghost" id="delItem">Delete this item</button>' : '') +
+        '</div>';
+    }
+    side.innerHTML = h;
+    wireMics(side);
+
+    const q = (s) => side.querySelector(s);
+    if (q('#renameBtn')) q('#renameBtn').onclick = askName;
+    if (q('#retakeBtn')) q('#retakeBtn').onclick = async () => {
+      if (it.marks.length && !(await confirmBox('Retake photo?', 'Retaking the photo removes the measurement marks on this item.', 'Retake', 'Cancel'))) return;
+      takePhoto(true);
+    };
+    side.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => { if (!finishPending()) return; ed.tool = b.dataset.tool; ed.selected = -1; renderSide(); draw(); });
+    side.querySelectorAll('[data-color]').forEach(b => b.onclick = () => {
+      ed.color = b.dataset.color;
+      if (ed.selected >= 0) { it.marks[ed.selected].color = ed.color; ed.dirty = true; draw(); }
+      renderSide();
+    });
+    if (q('#doneMarks')) q('#doneMarks').onclick = async () => {
+      if (!finishPending()) return;
+      ed.selected = -1; draw(); updateFloat();
+      await infoBox('Notes', 'Make note of any unique features of the surveyed item.');
+      guessDims(it);
+      ed.stage = 'notes'; renderSide();
+      const n = $('#notes'); if (n) n.focus();
+    };
+    if (q('#dimW')) q('#dimW').addEventListener('input', (e) => { it.width = e.target.value; ed.dirty = true; });
+    if (q('#dimH')) q('#dimH').addEventListener('input', (e) => { it.height = e.target.value; ed.dirty = true; });
+    if (q('#notes')) q('#notes').addEventListener('input', (e) => { it.notes = e.target.value; ed.dirty = true; });
+    if (q('#saveNext')) q('#saveNext').onclick = () => saveItem(true);
+    if (q('#finish')) q('#finish').onclick = () => saveItem(false);
+    if (q('#delItem')) q('#delItem').onclick = async () => {
+      if (await confirmBox('Delete item?', 'Delete "' + it.name + '" from this survey? This cannot be undone.', 'Delete', 'Cancel', true)) {
+        await Store.deleteItem(it.id); ed.dirty = false; toast('Item deleted'); go({ name: 'project', id: ed.p.id });
+      }
+    };
+  }
+  // Fill Width/Height from text labels like 96" W or H: 60" if the fields are empty
+  function guessDims(it) {
+    for (const m of it.marks) {
+      if (m.type !== 'text') continue;
+      const t = m.text.trim();
+      let x;
+      if (!it.width && (x = t.match(/^(?:w(?:idth)?\s*[:=]?\s*)(.+)$/i) || t.match(/^(.+?)\s*(?:w|wide|width)\.?$/i))) it.width = x[1].trim();
+      else if (!it.height && (x = t.match(/^(?:h(?:eight)?\s*[:=]?\s*)(.+)$/i) || t.match(/^(.+?)\s*(?:h|high|tall|height)\.?$/i))) it.height = x[1].trim();
+    }
+  }
+  function toolHint() {
+    if (ed.tool === 'line') return 'Tap or drag on the photo to draw a line. Drag the round handles to adjust each end, then tap <b>Set Line</b>. Tap a set line to adjust or delete it.';
+    if (ed.tool === 'text') return 'Tap the photo where you want a label (e.g. 48" W). Drag a label to move it; tap it to edit or delete.';
+    return 'Pick <b>Draw Line</b> or <b>Text</b> to mark the photo.';
+  }
+
+  // returns false (and nags) if a line is still waiting for Set Line
+  function finishPending() {
+    const i = ed.item.marks.findIndex(m => m.type === 'line' && !m.set);
+    if (i < 0) return true;
+    ed.selected = i; draw(); updateFloat();
+    toast('Tap "Set Line" to lock in your line first (or delete it).');
+    return false;
+  }
+
+  async function askName() {
+    const v = await promptText({
+      title: 'Name this item', message: 'What is the item in the photo?', value: ed.item.name,
+      placeholder: 'e.g. Monument sign — north entrance', okLabel: 'Save Name', cancel: ed.item.name ? 'Cancel' : null
+    });
+    if (v) { ed.item.name = v; ed.dirty = true; renderSide(); }
+    return v;
+  }
+
+  // ---- photo ----
+  function takePhoto(retake) {
+    const input = $('#photoInput');
+    input.value = '';
+    input.onchange = async () => {
+      const f = input.files && input.files[0]; if (!f) return;
+      const b = busy('Loading photo…');
+      try {
+        const dataUrl = await shrinkPhoto(f);
+        ed.item.photo = dataUrl; ed.item.marks = []; ed.selected = -1; ed.dirty = true;
+        await loadPhoto(dataUrl);
+      } catch (e) { b.close(); infoBox('Photo problem', 'That photo could not be loaded. Please try again.'); return; }
+      b.close();
+      if (retake) { renderSide(); return; }
+      // forced flow: name -> marks prompt
+      if (!ed.item.name) { while (!(await askName())) { /* name is required */ } }
+      ed.stage = 'mark';
+      const choice = await modal({
+        title: 'Measurements',
+        body: '<p>Add measurement marks to the item in the photo.</p><div class="choice-row">' +
+          '<button class="btn btn-primary" data-pick="line"><span class="ico">📏</span>Draw Measurement Line</button>' +
+          '<button class="btn btn-secondary" data-pick="text"><span class="ico">🔤</span>Text</button></div>',
+        buttons: [],
+        onOpen: (el, close) => el.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => close(b.dataset.pick))
+      });
+      ed.tool = choice || 'line';
+      renderSide(); draw();
+    };
+    input.click();
+  }
+  function shrinkPhoto(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file);
+      const im = new Image();
+      im.onload = () => {
+        let w = im.naturalWidth, h = im.naturalHeight;
+        const k = Math.min(1, MAX_PHOTO / Math.max(w, h));
+        w = Math.round(w * k); h = Math.round(h * k);
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(im, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        res(c.toDataURL('image/jpeg', 0.88));
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); };
+      im.src = url;
+    });
+  }
+  function loadPhoto(src) {
+    return new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => {
+        if (!ed) return res();
+        ed.img = im; ed.item.imgW = im.naturalWidth; ed.item.imgH = im.naturalHeight;
+        $('#photoEmpty').classList.add('hidden'); $('#cv').classList.remove('hidden');
+        layoutCanvas(); res();
+      };
+      im.onerror = rej; im.src = src;
+    });
+  }
+
+  // ---- canvas geometry ----
+  function layoutCanvas() {
+    if (!ed || !ed.img) return;
+    const cv = $('#cv'), pane = $('#pane'); if (!cv || !pane) return;
+    const W = pane.clientWidth, H = pane.clientHeight, dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const iw = ed.item.imgW, ih = ed.item.imgH;
+    const s = Math.min(W / iw, H / ih);
+    ed.fit = { W, H, dpr, s, ox: (W - iw * s) / 2, oy: (H - ih * s) / 2 };
+    draw();
+  }
+  const toScreen = (x, y) => [ed.fit.ox + x * ed.item.imgW * ed.fit.s, ed.fit.oy + y * ed.item.imgH * ed.fit.s];
+  const toNorm = (sx, sy) => [clamp01((sx - ed.fit.ox) / (ed.item.imgW * ed.fit.s)), clamp01((sy - ed.fit.oy) / (ed.item.imgH * ed.fit.s))];
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+  // Shared renderer for screen + PDF. map(x,y)->[px,py]; unit = px per image-px.
+  function drawMarks(ctx, marks, map, imgW, imgH, unit, opts = {}) {
+    const base = Math.max(imgW, imgH);
+    const lw = Math.max(2, base * 0.0045 * unit);
+    const cap = base * 0.022 * unit;
+    marks.forEach((m, i) => {
+      const sel = opts.selected === i;
+      if (m.type === 'line') {
+        const [x1, y1] = map(m.x1, m.y1), [x2, y2] = map(m.x2, m.y2);
+        const segs = [[x1, y1, x2, y2]];
+        if (m.set) {
+          const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
+          const px = -dy / L * cap, py = dx / L * cap;
+          segs.push([x1 - px, y1 - py, x1 + px, y1 + py], [x2 - px, y2 - py, x2 + px, y2 + py]);
+        }
+        ctx.lineCap = 'round';
+        // dark halo for visibility on any photo
+        ctx.strokeStyle = isLight(m.color) ? 'rgba(0,0,0,.65)' : 'rgba(255,255,255,.85)';
+        ctx.lineWidth = lw + Math.max(2, lw * 0.9);
+        segs.forEach(s => { ctx.beginPath(); ctx.moveTo(s[0], s[1]); ctx.lineTo(s[2], s[3]); ctx.stroke(); });
+        ctx.strokeStyle = m.color; ctx.lineWidth = lw;
+        if (!m.set) ctx.setLineDash([lw * 3, lw * 2]);
+        segs.forEach(s => { ctx.beginPath(); ctx.moveTo(s[0], s[1]); ctx.lineTo(s[2], s[3]); ctx.stroke(); });
+        ctx.setLineDash([]);
+        if (opts.editing && (!m.set || sel)) {
+          [[x1, y1], [x2, y2]].forEach(([hx, hy]) => {
+            // small see-through ring; the touch area stays large (HANDLE_R)
+            ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.95)';
+            ctx.beginPath(); ctx.arc(hx, hy, 8, 0, Math.PI * 2); ctx.stroke();
+            ctx.lineWidth = 1.5; ctx.strokeStyle = BRAND.red;
+            ctx.beginPath(); ctx.arc(hx, hy, 8, 0, Math.PI * 2); ctx.stroke();
+          });
+        }
+        if (opts.editing && sel && m.set) {
+          ctx.lineWidth = 2; ctx.strokeStyle = '#00A3FF'; ctx.setLineDash([6, 5]);
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+        }
+      } else if (m.type === 'text') {
+        const fs = base * 0.034 * (m.size || 1) * unit;
+        ctx.font = '700 ' + fs + 'px "Helvetica Neue", Roboto, Arial, sans-serif';
+        ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+        let [tx, ty] = map(m.x, m.y);
+        const tw = ctx.measureText(m.text).width, pad = fs * 0.35;
+        // keep the whole label on the photo
+        const [lx, ly] = map(0, 0), [rx, ry] = map(1, 1);
+        tx = Math.max(lx + tw / 2 + pad, Math.min(rx - tw / 2 - pad, tx));
+        ty = Math.max(ly + fs / 2 + pad, Math.min(ry - fs / 2 - pad, ty));
+        const bx = tx - tw / 2 - pad, by = ty - fs / 2 - pad * 0.7, bw = tw + pad * 2, bh = fs + pad * 1.4;
+        ctx.fillStyle = isLight(m.color) ? 'rgba(0,0,0,.72)' : 'rgba(255,255,255,.88)';
+        roundRect(ctx, bx, by, bw, bh, fs * 0.25); ctx.fill();
+        ctx.fillStyle = m.color; ctx.fillText(m.text, tx, ty + fs * 0.04);
+        m._box = opts.editing ? [bx, by, bw, bh] : m._box;
+        if (opts.editing && sel) { ctx.lineWidth = 3; ctx.strokeStyle = '#00A3FF'; ctx.setLineDash([6, 5]); roundRect(ctx, bx - 4, by - 4, bw + 8, bh + 8, 8); ctx.stroke(); ctx.setLineDash([]); }
+      }
+    });
+  }
+  function isLight(hex) { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150; }
+  function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+
+  function draw() {
+    if (!ed || !ed.img || !ed.fit) return;
+    const cv = $('#cv'), ctx = cv.getContext('2d'), f = ed.fit;
+    ctx.setTransform(f.dpr, 0, 0, f.dpr, 0, 0);
+    ctx.clearRect(0, 0, f.W, f.H);
+    ctx.drawImage(ed.img, f.ox, f.oy, ed.item.imgW * f.s, ed.item.imgH * f.s);
+    drawMarks(ctx, ed.item.marks, toScreen, ed.item.imgW, ed.item.imgH, f.s, { editing: true, selected: ed.selected });
+    updateFloat();
+  }
+
+  function updateFloat() {
+    const bar = $('#floatBar'); if (!bar || !ed) return;
+    const m = ed.item.marks[ed.selected];
+    if (!m) { bar.classList.add('hidden'); bar.innerHTML = ''; bar.dataset.sig = ''; return; }
+    let h = '';
+    if (m.type === 'line' && !m.set) h = '<button class="btn btn-primary" data-act="set">✓ Set Line</button><button class="btn btn-secondary" data-act="del">Delete</button>';
+    else if (m.type === 'line') h = '<button class="btn btn-secondary" data-act="adjust">Adjust</button><button class="btn btn-secondary" data-act="del">Delete</button><button class="btn btn-primary" data-act="done">Done</button>';
+    else h = '<button class="btn btn-secondary" data-act="edit">Edit Text</button><button class="btn btn-secondary" data-act="bigger">A+</button><button class="btn btn-secondary" data-act="smaller">A−</button><button class="btn btn-secondary" data-act="del">Delete</button><button class="btn btn-primary" data-act="done">Done</button>';
+    if (bar.dataset.sig === h) { bar.classList.remove('hidden'); return; }
+    bar.dataset.sig = h; bar.innerHTML = h; bar.classList.remove('hidden');
+    bar.querySelectorAll('[data-act]').forEach(b => b.onclick = async (e) => {
+      e.stopPropagation();
+      const mk = ed.item.marks[ed.selected]; if (!mk) return;
+      const a = b.dataset.act;
+      if (a === 'set') { mk.set = true; ed.selected = -1; }
+      else if (a === 'adjust') { mk.set = false; }
+      else if (a === 'del') { ed.item.marks.splice(ed.selected, 1); ed.selected = -1; }
+      else if (a === 'done') { ed.selected = -1; }
+      else if (a === 'bigger') { mk.size = Math.min(3, (mk.size || 1) * 1.25); }
+      else if (a === 'smaller') { mk.size = Math.max(0.4, (mk.size || 1) / 1.25); }
+      else if (a === 'edit') { const v = await promptText({ title: 'Edit label', value: mk.text }); if (v) mk.text = v; }
+      ed.dirty = true; draw();
+    });
+  }
+
+  function hitTest(sx, sy) {
+    const marks = ed.item.marks;
+    // handles of editable lines first
+    for (let i = marks.length - 1; i >= 0; i--) {
+      const m = marks[i];
+      if (m.type === 'line' && (!m.set || ed.selected === i)) {
+        const [x1, y1] = toScreen(m.x1, m.y1), [x2, y2] = toScreen(m.x2, m.y2);
+        if (Math.hypot(sx - x1, sy - y1) < HANDLE_R) return { i, part: 'p1' };
+        if (Math.hypot(sx - x2, sy - y2) < HANDLE_R) return { i, part: 'p2' };
+      }
+    }
+    for (let i = marks.length - 1; i >= 0; i--) {
+      const m = marks[i];
+      if (m.type === 'text' && m._box) {
+        const [bx, by, bw, bh] = m._box;
+        if (sx >= bx - 8 && sx <= bx + bw + 8 && sy >= by - 8 && sy <= by + bh + 8) return { i, part: 'body' };
+      } else if (m.type === 'line') {
+        const [x1, y1] = toScreen(m.x1, m.y1), [x2, y2] = toScreen(m.x2, m.y2);
+        if (distSeg(sx, sy, x1, y1, x2, y2) < 20) return { i, part: 'body' };
+      }
+    }
+    return null;
+  }
+  function distSeg(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy;
+    let t = L2 ? ((px - x1) * dx + (py - y1) * dy) / L2 : 0; t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+
+  function setupCanvasInput() {
+    const cv = $('#cv');
+    const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    cv.addEventListener('pointerdown', async (e) => {
+      if (!ed || !ed.img || ed.stage === 'photo') return;
+      e.preventDefault(); cv.setPointerCapture(e.pointerId);
+      const [sx, sy] = pos(e);
+      const marks = ed.item.marks;
+      const pending = marks.findIndex(m => m.type === 'line' && !m.set);
+      const hit = hitTest(sx, sy);
+
+      if (pending >= 0 && !(hit && hit.i === pending)) {
+        // something else touched while a line is unset
+        ed.selected = pending; draw();
+        toast('Tap "Set Line" to lock in this line (or Delete it).');
+        return;
+      }
+      if (hit) {
+        const m = marks[hit.i];
+        if (ed.selected !== hit.i) { ed.selected = hit.i; if (m.color) ed.color = m.color; renderSide(); }
+        ed.drag = { i: hit.i, part: hit.part, sx, sy, moved: false, orig: JSON.parse(JSON.stringify(m)) };
+        draw(); return;
+      }
+      ed.selected = -1;
+      if (ed.tool === 'line') {
+        const [nx, ny] = toNorm(sx, sy);
+        marks.push({ type: 'line', x1: nx, y1: ny, x2: nx, y2: ny, color: ed.color, set: false });
+        ed.selected = marks.length - 1;
+        ed.drag = { i: ed.selected, part: 'p2', sx, sy, moved: false, isNew: true };
+        ed.dirty = true; draw(); return;
+      }
+      if (ed.tool === 'text') {
+        draw();
+        const [nx, ny] = toNorm(sx, sy);
+        const v = await promptText({ title: 'Add label', message: 'Type the measurement or note to place on the photo.', placeholder: 'e.g. 48" W  or  36" H', okLabel: 'Add' });
+        if (v) { marks.push({ type: 'text', x: nx, y: ny, text: v, color: ed.color, size: 1 }); ed.selected = marks.length - 1; ed.dirty = true; }
+        draw(); return;
+      }
+      draw();
+      toast('Choose Draw Line or Text first.');
+    });
+    cv.addEventListener('pointermove', (e) => {
+      if (!ed || !ed.drag) return;
+      const [sx, sy] = pos(e), d = ed.drag, m = ed.item.marks[d.i]; if (!m) return;
+      if (Math.hypot(sx - d.sx, sy - d.sy) > 6) d.moved = true;
+      if (!d.moved) return;
+      const [nx, ny] = toNorm(sx, sy);
+      if (d.part === 'p1') { m.x1 = nx; m.y1 = ny; }
+      else if (d.part === 'p2') { m.x2 = nx; m.y2 = ny; }
+      else if (d.part === 'body' && (m.type === 'text' || !m.set)) {
+        const ddx = (sx - d.sx) / (ed.item.imgW * ed.fit.s), ddy = (sy - d.sy) / (ed.item.imgH * ed.fit.s);
+        if (m.type === 'text') { m.x = clamp01(d.orig.x + ddx); m.y = clamp01(d.orig.y + ddy); }
+        else { m.x1 = clamp01(d.orig.x1 + ddx); m.y1 = clamp01(d.orig.y1 + ddy); m.x2 = clamp01(d.orig.x2 + ddx); m.y2 = clamp01(d.orig.y2 + ddy); }
+      }
+      ed.dirty = true; draw();
+    });
+    const end = () => {
+      if (!ed || !ed.drag) return;
+      const d = ed.drag, m = ed.item.marks[d.i];
+      if (d.isNew && m) {
+        const [x1, y1] = toScreen(m.x1, m.y1), [x2, y2] = toScreen(m.x2, m.y2);
+        if (Math.hypot(x2 - x1, y2 - y1) < 30) {
+          // a simple tap: drop a default-length horizontal line centred on the tap
+          const half = 0.12 * ed.item.imgW * ed.fit.s;
+          const [ax, ay] = toNorm(x1 - half, y1), [bx] = toNorm(x1 + half, y1);
+          m.x1 = ax; m.y1 = ay; m.x2 = bx; m.y2 = ay;
+        }
+      }
+      ed.drag = null; draw();
+    };
+    cv.addEventListener('pointerup', end);
+    cv.addEventListener('pointercancel', end);
+  }
+
+  // ---- save ----
+  async function saveItem(next) {
+    const it = ed.item;
+    if (!it.photo) { infoBox('Photo required', 'Take a photo of the item first.'); return; }
+    if (!it.name) { if (!(await askName())) return; }
+    if (!finishPending()) return;
+    const n = $('#notes'); if (n) it.notes = n.value.trim();
+    const dw = $('#dimW'), dh = $('#dimH');
+    if (dw) it.width = dw.value.trim();
+    if (dh) it.height = dh.value.trim();
+    const b = busy('Saving…');
+    try {
+      it.marks.forEach(m => delete m._box);
+      if (ed.isNew) {
+        const ex = await Store.items(it.projectId);
+        it.seq = ex.length ? Math.max(...ex.map(x => x.seq)) + 1 : 1;
+      }
+      it.thumb = await composite(it, 640, 0.8);
+      it.updated = Date.now();
+      await Store.putItem(it);
+    } catch (e) {
+      b.close(); infoBox('Could not save', 'Something went wrong saving this item: ' + e.message); return;
+    }
+    b.close();
+    ed.dirty = false;
+    toast('Saved "' + it.name + '"');
+    const pid = it.projectId;
+    if (next) go({ name: 'item', projectId: pid });
+    else go({ name: 'project', id: pid });
+  }
+
+  // Render photo + marks into a JPEG data URL, longest side = maxSide
+  function composite(it, maxSide, q = 0.85) {
+    return new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, maxSide / Math.max(im.naturalWidth, im.naturalHeight));
+        const w = Math.round(im.naturalWidth * k), h = Math.round(im.naturalHeight * k);
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(im, 0, 0, w, h);
+        drawMarks(ctx, it.marks || [], (x, y) => [x * w, y * h], im.naturalWidth, im.naturalHeight, k, {});
+        res({ url: c.toDataURL('image/jpeg', q), w, h }.url);
+      };
+      im.onerror = () => rej(new Error('photo could not be read'));
+      im.src = it.photo;
+    });
+  }
+  function compositeSized(it, maxSide, q) {
+    return composite(it, maxSide, q).then(url => new Promise(res => { const i = new Image(); i.onload = () => res({ url, w: i.naturalWidth, h: i.naturalHeight }); i.src = url; }));
+  }
+
+  // ---------- PDF ----------
+  let logoCache = null;
+  function logoData() {
+    if (logoCache) return Promise.resolve(logoCache);
+    return new Promise((res) => {
+      const im = new Image();
+      im.onload = () => {
+        const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+        const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(im, 0, 0);
+        logoCache = { url: c.toDataURL('image/jpeg', 0.92), w: im.naturalWidth, h: im.naturalHeight }; res(logoCache);
+      };
+      im.onerror = () => res(null);
+      im.src = 'logo.png';
+    });
+  }
+
+  async function exportPDF(p, items) {
+    if (!items.length) return;
+    const b = busy('Building PDF…');
+    try {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'pt', format: 'letter', compress: true });
+      const PW = 612, PH = 792, M = 40;
+      const logo = await logoData();
+      const red = [175, 30, 45], gray = [120, 121, 123], ink = [29, 29, 31];
+
+      const footer = () => {
+        doc.setDrawColor(...red); doc.setLineWidth(1.5); doc.line(M, PH - 46, PW - M, PH - 46);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...gray);
+        doc.text(COMPANY_LINE, PW / 2, PH - 32, { align: 'center' });
+      };
+
+      // Cover page
+      if (logo) { const lw = 300, lh = lw * logo.h / logo.w; doc.addImage(logo.url, 'JPEG', (PW - lw) / 2, 70, lw, lh); }
+      let y = 70 + (logo ? 300 * logo.h / logo.w : 0) + 50;
+      doc.setFillColor(...red); doc.rect(M, y, PW - 2 * M, 4, 'F'); y += 44;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(...red);
+      doc.text('SITE SURVEY', PW / 2, y, { align: 'center' }); y += 34;
+      doc.setFontSize(26); doc.setTextColor(...ink);
+      doc.splitTextToSize(p.name, PW - 2 * M - 40).forEach(l => { doc.text(l, PW / 2, y, { align: 'center' }); y += 32; });
+      y += 20;
+      const rows = [['Date', fmtDate(p.date)], ['Address', p.address], ['Surveyed by', p.surveyor], ['Items surveyed', String(items.length)]];
+      rows.forEach(([k, v]) => {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...gray); doc.text(k.toUpperCase(), 130, y);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(13); doc.setTextColor(...ink);
+        const lines = doc.splitTextToSize(v, PW - 270 - M); doc.text(lines, 260, y); y += 22 * Math.max(1, lines.length) + 6;
+      });
+      y += 16;
+      doc.setDrawColor(220); doc.setLineWidth(0.75); doc.line(150, y, PW - 150, y); y += 26;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...red); doc.text('ITEMS', 150, y); y += 20;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5); doc.setTextColor(...ink);
+      for (let i = 0; i < items.length; i++) {
+        if (y > PH - 80) { footer(); doc.addPage(); y = 70; }
+        doc.text((i + 1) + '.  ' + items[i].name, 150, y, { maxWidth: PW - 300 }); y += 18;
+      }
+      footer();
+
+      // One item per page
+      for (let i = 0; i < items.length; i++) {
+        b.set('Adding item ' + (i + 1) + ' of ' + items.length + '…');
+        const it = items[i];
+        doc.addPage();
+        if (logo) { const lh = 30, lw = lh * logo.w / logo.h; doc.addImage(logo.url, 'JPEG', M, 26, lw, lh); }
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...gray);
+        doc.text(p.name, PW - M, 38, { align: 'right', maxWidth: 300 });
+        doc.text('Item ' + (i + 1) + ' of ' + items.length, PW - M, 51, { align: 'right' });
+        doc.setFillColor(...red); doc.rect(M, 66, PW - 2 * M, 3, 'F');
+        let yy = 96;
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...ink);
+        const title = doc.splitTextToSize((i + 1) + '.  ' + it.name, PW - 2 * M);
+        doc.text(title, M, yy); yy += 22 * title.length + 6;
+        if (it.width || it.height) {
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(12); doc.setTextColor(...gray);
+          doc.text('Width: ' + (it.width || '—') + '     Height: ' + (it.height || '—'), M, yy - 4); yy += 14;
+        }
+
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5);
+        const notesLines = it.notes ? doc.splitTextToSize(it.notes, PW - 2 * M) : [];
+        const notesH = notesLines.length ? Math.min(notesLines.length, 14) * 15 + 40 : 0;
+        const maxW = PW - 2 * M, maxH = PH - 70 - yy - notesH - 10;
+        const img = await compositeSized(it, 1800, 0.85);
+        const s = Math.min(maxW / img.w, maxH / img.h);
+        const iw = img.w * s, ih = img.h * s;
+        doc.addImage(img.url, 'JPEG', M + (maxW - iw) / 2, yy, iw, ih);
+        doc.setDrawColor(200); doc.setLineWidth(0.5); doc.rect(M + (maxW - iw) / 2, yy, iw, ih);
+        yy += ih + 26;
+
+        if (notesLines.length) {
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...red); doc.text('NOTES', M, yy); yy += 17;
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5); doc.setTextColor(...ink);
+          for (const line of notesLines) {
+            if (yy > PH - 64) { footer(); doc.addPage(); yy = 70; doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5); doc.setTextColor(...ink); }
+            doc.text(line, M, yy); yy += 15;
+          }
+        }
+        footer();
+      }
+
+      // Summary table
+      b.set('Adding summary…');
+      doc.addPage();
+      const summaryHeader = () => {
+        if (logo) { const lh = 30, lw = lh * logo.w / logo.h; doc.addImage(logo.url, 'JPEG', M, 26, lw, lh); }
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...gray);
+        doc.text(p.name, PW - M, 38, { align: 'right', maxWidth: 300 });
+        doc.text('Summary', PW - M, 51, { align: 'right' });
+        doc.setFillColor(...red); doc.rect(M, 66, PW - 2 * M, 3, 'F');
+      };
+      summaryHeader();
+      let ty = 96;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...ink);
+      doc.text('Summary of Surveyed Items', M, ty); ty += 22;
+      const cols = [{ h: 'Item Name', w: 176 }, { h: 'Width', w: 72 }, { h: 'Height', w: 72 }, { h: 'Notes', w: PW - 2 * M - 320 }];
+      const pad = 6, lineH = 12.5;
+      const drawHead = () => {
+        doc.setFillColor(...red); doc.rect(M, ty, PW - 2 * M, 22, 'F');
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(255, 255, 255);
+        let x = M; cols.forEach(c => { doc.text(c.h, x + pad, ty + 15); x += c.w; }); ty += 22;
+      };
+      drawHead();
+      doc.setFontSize(10);
+      items.forEach((it, i) => {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+        const cells = [(i + 1) + '. ' + it.name, it.width || '—', it.height || '—', it.notes || ''];
+        const wrapped = cells.map((t, k) => doc.splitTextToSize(String(t), cols[k].w - pad * 2));
+        const rh = Math.max(...wrapped.map(w => w.length)) * lineH + pad * 2;
+        if (ty + rh > PH - 64) { footer(); doc.addPage(); summaryHeader(); ty = 90; drawHead(); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); }
+        if (i % 2 === 1) { doc.setFillColor(246, 246, 247); doc.rect(M, ty, PW - 2 * M, rh, 'F'); }
+        let x = M;
+        wrapped.forEach((lines, k) => {
+          doc.setFont('helvetica', k === 0 ? 'bold' : 'normal'); doc.setTextColor(...ink);
+          doc.text(lines, x + pad, ty + pad + 9, { lineHeightFactor: lineH / 10 });
+          x += cols[k].w;
+        });
+        doc.setDrawColor(215); doc.setLineWidth(0.5); doc.line(M, ty + rh, PW - M, ty + rh);
+        ty += rh;
+      });
+      footer();
+
+      // page numbers
+      const n = doc.getNumberOfPages();
+      for (let i = 1; i <= n; i++) {
+        doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...gray);
+        doc.text('Page ' + i + ' of ' + n, PW - M, PH - 20, { align: 'right' });
+      }
+
+      const fname = (p.name + ' - Site Survey - ' + p.date).replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120) + '.pdf';
+      b.set('Saving PDF…');
+      if (Bridge && Bridge.savePdf) {
+        const b64 = doc.output('datauristring').split(',')[1];
+        const msg = Bridge.savePdf(b64, fname);
+        b.close();
+        toast(msg || ('Saved to Downloads as ' + fname), 5000);
+      } else if (window.__savePdf) {
+        b.close();
+        try { await window.__savePdf(doc.output('blob'), fname); toast('PDF saved'); }
+        catch (e) { infoBox('PDF not saved', 'The PDF was not saved' + (e && e.message ? ': ' + e.message : '.')); }
+      } else if (navigator.canShare && navigator.share) {
+        // iPhone / home-screen app: hand the PDF to the share sheet (Save to Files, Mail, Messages, AirDrop)
+        const file = new File([doc.output('blob')], fname, { type: 'application/pdf' });
+        b.close();
+        if (!navigator.canShare({ files: [file] })) { doc.save(fname); toast('PDF downloaded'); return; }
+        await modal({
+          title: 'PDF ready', body: '<p>' + esc(fname) + '</p><p>Tap <b>Save or Send</b>, then choose <b>Save to Files</b>, Mail or Messages.</p>',
+          buttons: [{ label: 'Close', value: null }],
+          onOpen: (el, close) => {
+            const btn = document.createElement('button');
+            btn.className = 'btn btn-primary'; btn.textContent = 'Save or Send';
+            btn.onclick = () => {
+              navigator.share({ files: [file], title: fname.replace(/\.pdf$/, '') })
+                .then(() => { close(); toast('PDF shared'); })
+                .catch(err => { if (err && err.name !== 'AbortError') { doc.save(fname); } });
+            };
+            el.querySelector('.row').appendChild(btn);
+          }
+        });
+      } else {
+        doc.save(fname); b.close(); toast('PDF downloaded');
+      }
+    } catch (e) {
+      b.close(); infoBox('PDF problem', 'The PDF could not be created: ' + e.message);
+    }
+  }
+
+  window.addEventListener('unhandledrejection', (e) => { const r = e.reason; toast('Error: ' + (r && r.message ? r.message : r), 6000); });
+  window.addEventListener('error', (e) => toast('Error: ' + e.message, 6000));
+
+  // test hook
+  window.__survey = { Store, go, get ed() { return ed; } };
+
+  go({ name: 'home' });
+})();

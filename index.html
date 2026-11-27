@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>SAR BM: Site Survey</title>
+<meta name="theme-color" content="#AF1E2D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Site Survey">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="styles.css">
+<style>
+  .install-tip{background:#FFF4D6;color:#5a4600;font-size:14px;padding:8px 16px;text-align:center}
+  .install-tip b{white-space:nowrap}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <button id="backBtn" class="icon-btn hidden" aria-label="Back">&#8592;</button>
+  <img src="logo.png" alt="Signarama Belle Meade" class="logo">
+  <div id="topTitle" class="top-title">Site Survey</div>
+</header>
+<div id="installTip" class="install-tip hidden">To install: tap <b>Share ⬆︎</b> then <b>Add to Home Screen</b>. Open it from your home screen after that.</div>
+
+<main id="app"></main>
+
+<div id="modalRoot"></div>
+<div id="toast" class="toast hidden"></div>
+<input type="file" id="photoInput" accept="image/*" capture="environment" class="hidden">
+
+<script>
+  window.__NO_DICTATION = true; // use the microphone key on the iPhone keyboard
+  (function () {
+    var standalone = window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
+    if (!standalone) document.getElementById('installTip').classList.remove('hidden');
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    }
+  })();
+</script>
+<script src="jspdf.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
