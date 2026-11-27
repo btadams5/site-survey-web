@@ -223,7 +223,7 @@
       '<div><h1>Site Surveys</h1><p class="sub" style="margin:0">Start a new survey or open a saved one.</p></div>' +
       '<button class="btn btn-primary" id="newProj">＋ New Survey</button></div>' +
       (projects.length ? '<div class="list">' + projects.map(p =>
-        '<div class="card proj" data-id="' + p.id + '"><h3>' + esc(p.name) + '</h3><div class="meta">' +
+        '<div class="card proj" data-id="' + p.id + '"><h3>' + esc(p.name) + '</h3><div class="meta">' + (p.client ? esc(p.client) + '<br>' : '') +
         esc(fmtDate(p.date)) + '<br>' + esc(p.address) + '<br>Surveyed by ' + esc(p.surveyor) + '<br><b>' + counts[p.id] + ' item' + (counts[p.id] === 1 ? '' : 's') + '</b></div></div>').join('') + '</div>'
         : '<div class="card empty"><h2>No surveys yet</h2><p>Tap <b>New Survey</b> to get started.</p></div>');
     $('#newProj').onclick = () => go({ name: 'projectForm' });
@@ -232,10 +232,11 @@
 
   // ---------- PROJECT FORM ----------
   async function renderProjectForm(id) {
-    const p = id ? await Store.getProject(id) : { name: '', date: todayISO(), address: '', surveyor: ls.get('lastSurveyor') || '' };
+    const p = id ? await Store.getProject(id) : { client: '', name: '', date: todayISO(), address: '', surveyor: ls.get('lastSurveyor') || '' };
     setTop(id ? 'Edit Survey Info' : 'New Survey', true);
     app.innerHTML = '<div class="form"><div class="card">' +
       '<h1>' + (id ? 'Edit Survey Info' : 'New Site Survey') + '</h1><p class="sub">All fields are required.</p>' +
+      field('fClient', 'Client name', p.client || '', 'text', 'e.g. Acme Property Management') +
       field('fName', 'Project name', p.name, 'text', 'e.g. Hillsboro Village Apartments') +
       field('fDate', 'Date', p.date, 'date') +
       field('fAddr', 'Project address', p.address, 'text', 'Street, city, state') +
@@ -244,8 +245,8 @@
       '<button class="btn btn-primary btn-block" id="fSave">' + (id ? 'Save Changes' : 'Create Survey') + '</button></div></div>';
     wireMics(app);
     $('#fSave').onclick = async () => {
-      const v = { name: $('#fName').value.trim(), date: $('#fDate').value, address: $('#fAddr').value.trim(), surveyor: $('#fWho').value.trim() };
-      const missing = [['name', 'Project name'], ['date', 'Date'], ['address', 'Project address'], ['surveyor', 'Your name']].filter(([k]) => !v[k]).map(x => x[1]);
+      const v = { client: $('#fClient').value.trim(), name: $('#fName').value.trim(), date: $('#fDate').value, address: $('#fAddr').value.trim(), surveyor: $('#fWho').value.trim() };
+      const missing = [['client', 'Client name'], ['name', 'Project name'], ['date', 'Date'], ['address', 'Project address'], ['surveyor', 'Your name']].filter(([k]) => !v[k]).map(x => x[1]);
       if (missing.length) { $('#fErr').textContent = 'Please fill in: ' + missing.join(', '); return; }
       const proj = Object.assign({}, p, v, { id: p.id || uid(), created: p.created || Date.now() });
       try { await Store.putProject(proj); }
@@ -266,7 +267,7 @@
     const items = await Store.items(id);
     setTop(p.name, true);
     app.innerHTML =
-      '<div class="card proj-head"><div><h1>' + esc(p.name) + '</h1><div class="meta">' + esc(fmtDate(p.date)) + '<br>' + esc(p.address) + '<br>Surveyed by ' + esc(p.surveyor) + '</div></div>' +
+      '<div class="card proj-head"><div><h1>' + esc(p.name) + '</h1><div class="meta">' + (p.client ? '<b>Client:</b> ' + esc(p.client) + '<br>' : '') + esc(fmtDate(p.date)) + '<br>' + esc(p.address) + '<br>Surveyed by ' + esc(p.surveyor) + '</div></div>' +
       '<div class="row"><button class="btn btn-secondary" id="editP">Edit Info</button>' +
       '<button class="btn btn-secondary" id="pdfP"' + (items.length ? '' : ' disabled') + '>⤓ Save as PDF</button>' +
       '<button class="btn btn-primary" id="newItem">＋ New Item</button></div></div>' +
@@ -796,7 +797,7 @@
       doc.setFontSize(26); doc.setTextColor(...ink);
       doc.splitTextToSize(p.name, PW - 2 * M - 40).forEach(l => { doc.text(l, PW / 2, y, { align: 'center' }); y += 32; });
       y += 20;
-      const rows = [['Date', fmtDate(p.date)], ['Address', p.address], ['Surveyed by', p.surveyor], ['Items surveyed', String(items.length)]];
+      const rows = [['Client', p.client || '—'], ['Date', fmtDate(p.date)], ['Address', p.address], ['Surveyed by', p.surveyor], ['Items surveyed', String(items.length)]];
       rows.forEach(([k, v]) => {
         doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...gray); doc.text(k.toUpperCase(), 130, y);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(13); doc.setTextColor(...ink);

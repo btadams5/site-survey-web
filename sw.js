@@ -1,6 +1,6 @@
 // Offline support: keep the app's files on the phone.
 // Serves from the phone first, then quietly fetches any newer version for next launch.
-const CACHE = 'site-survey-v7';
+const CACHE = 'site-survey-v8';
 const FILES = ['./', './index.html', './app.js', './styles.css', './jspdf.umd.min.js', './logo.png',
   './manifest.webmanifest', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png'];
 
