@@ -283,12 +283,13 @@
     if (wasEditing) Backup.schedule(3000);
     if (v.name === 'home') return renderHome();
     if (v.name === 'projectForm') return renderProjectForm(v.id);
-    if (v.name === 'project') return renderProject(v.id, v.askPhotos);
-    if (v.name === 'item') return renderItem(v.projectId, v.itemId);
+    if (v.name === 'project') return renderProject(v.id, v.askPhotos, v.addTo);
+    if (v.name === 'item') return renderItem(v.projectId, v.itemId, v.kind, v.parentId);
+    if (v.name === 'parent') return renderParent(v.projectId, v.itemId);
     if (v.name === 'backup') return renderBackup();
   }
   function parentOf(v) {
-    if (v.name === 'item') return { name: 'project', id: v.projectId };
+    if (v.name === 'item' || v.name === 'parent') return { name: 'project', id: v.projectId };
     if (v.name === 'projectForm' && v.id) return { name: 'project', id: v.id };
     return { name: 'home' };
   }
@@ -385,27 +386,31 @@
   }
 
   // ---------- PROJECT PAGE ----------
-  async function renderProject(id, askPhotos) {
+  async function renderProject(id, askPhotos, addTo) {
     const p = await Store.getProject(id);
     if (!p) return go({ name: 'home' });
     const items = await Store.items(id);
+    const outline = buildOutline(items);
+    const measured = flatMeasured(outline);
     setTop(p.name, true);
     app.innerHTML =
       '<div class="card proj-head">' + (p.thumb || p.photo ? '<img class="proj-thumb" src="' + (p.thumb || p.photo) + '" alt="">' : '') + '<div class="proj-info"><h1>' + esc(p.name) + '</h1><div class="meta">' + (p.client ? '<b>Client:</b> ' + esc(p.client) + '<br>' : '') + esc(fmtDate(p.date)) + '<br>' + esc(p.address) + '<br>Surveyed by ' + esc(p.surveyor) + '</div></div>' +
       '<div class="row"><button class="btn btn-secondary" id="editP">Edit Info</button>' +
-      '<button class="btn btn-secondary" id="pdfP"' + (items.length ? '' : ' disabled') + '>⤓ Save as PDF</button>' +
+      '<button class="btn btn-secondary" id="pdfP"' + (measured.length ? '' : ' disabled') + '>⤓ Save as PDF</button>' +
       '<button class="btn btn-primary" id="newItem">＋ New Item</button></div></div>' +
       '<div id="bkStatus" class="bk-status"></div>' +
-      '<h2>Survey Items (' + items.length + ')</h2>' +
-      (items.length ? '<div class="list">' + items.map((it, i) =>
-        '<div class="card item-card" data-id="' + it.id + '"><img src="' + (it.thumb || it.photo) + '" alt=""><div class="body"><div class="num">ITEM ' + (i + 1) + '</div><div class="name">' + esc(it.name) + '</div><div class="notes">' + esc(it.notes || '') + '</div></div></div>').join('') + '</div>'
-        : '<div class="card empty"><h2>No items yet</h2><p>Tap <b>New Item</b> to photograph and measure the first item.</p></div>') +
+      '<h2>Survey Items (' + measured.length + ')</h2>' +
+      (outline.length ? '<div class="list">' + outline.map(n => kindOf(n.it) === 'parent' ? groupHTML(n) : itemCardHTML(n)).join('') + '</div>'
+        : '<div class="card empty"><h2>No items yet</h2><p>Tap <b>New Item</b> to add a single item, multiple items in one photo, or a parent item (group).</p></div>') +
       projectPhotosHTML(p) +
       '<div style="margin-top:30px;text-align:center"><button class="btn btn-ghost" id="delP">Delete this survey</button></div>';
     Backup.showStatus(id);
     wireProjectPhotos(p);
     $('#editP').onclick = () => go({ name: 'projectForm', id });
-    $('#newItem').onclick = () => go({ name: 'item', projectId: id });
+    $('#newItem').onclick = () => chooseNewItem(id, null);
+    app.querySelectorAll('[data-gadd]').forEach(b => b.onclick = (e) => { e.stopPropagation(); const g = items.find(x => x.id === b.dataset.gadd); chooseNewItem(id, g.id, g.name); });
+    app.querySelectorAll('[data-gedit]').forEach(b => b.onclick = (e) => { e.stopPropagation(); go({ name: 'parent', projectId: id, itemId: b.dataset.gedit }); });
+    if (addTo) { const g = items.find(x => x.id === addTo); if (g) setTimeout(() => chooseNewItem(id, g.id, g.name, true), 200); }
     $('#pdfP').onclick = async () => {
       if (!(p.extraPhotos || []).length) {
         const ans = await modal({ title: 'Add project photos?', body: '<p>This survey has no project photos yet. They appear under the table on the summary page, with your description for each.</p>',
@@ -415,7 +420,7 @@
       }
       exportPDF(p, items);
     };
-    if (askPhotos && items.length) {
+    if (askPhotos && measured.length) {
       setTimeout(async () => {
         const n = (p.extraPhotos || []).length;
         const ans = await modal({ title: 'Project photos', body: '<p>' + (n ? 'Done adding items? You can add more photos of the full project, with a description for each.' : 'Done adding items? Now take photos of the full project and add a description for each.') + '</p>',
@@ -424,11 +429,109 @@
       }, 250);
     }
     $('#delP').onclick = async () => {
-      if (await confirmBox('Delete survey?', 'This permanently deletes "' + p.name + '" and all ' + items.length + ' item(s). This cannot be undone.', 'Delete', 'Cancel', true)) {
+      if (await confirmBox('Delete survey?', 'This permanently deletes "' + p.name + '" and all ' + measured.length + ' item(s). This cannot be undone.', 'Delete', 'Cancel', true)) {
         await Store.deleteProject(id); Backup.forget(id); toast('Survey deleted'); go({ name: 'home' });
       }
     };
     app.querySelectorAll('.item-card').forEach(c => c.onclick = () => go({ name: 'item', projectId: id, itemId: c.dataset.id }));
+  }
+
+  // ---------- ITEM TYPES: single, multiple (several areas in one photo), parent (group) ----------
+  const kindOf = (it) => (it && it.kind) || 'single';
+  const letter = (i) => String.fromCharCode(65 + i);
+  const AREA_COLORS = ['#E3001B', '#00A3FF', '#FFD400', '#22C55E', '#FF7A00', '#C026D3', '#14B8A6', '#F472B6'];
+  const areaColor = (i) => AREA_COLORS[i % AREA_COLORS.length];
+  const dimText = (a) => (a.width || a.height) ? (a.width || '?') + ' × ' + (a.height || '?') : 'not sized yet';
+  // Top-level entries numbered 1, 2, 3…; items inside a parent numbered 3.1, 3.2…
+  function buildOutline(items) {
+    const bySeq = (a, b) => (a.seq || 0) - (b.seq || 0);
+    const parents = new Set(items.filter(i => kindOf(i) === 'parent').map(i => i.id));
+    const top = items.filter(i => !i.parentId || !parents.has(i.parentId)).sort(bySeq);
+    return top.map((it, k) => {
+      const label = String(k + 1);
+      const children = kindOf(it) === 'parent'
+        ? items.filter(c => c.parentId === it.id).sort(bySeq).map((c, j) => ({ it: c, label: label + '.' + (j + 1), parent: it, children: [] }))
+        : [];
+      return { it, label, children };
+    });
+  }
+  // Items that get their own page (singles and multiples), in report order
+  function flatMeasured(outline) {
+    const out = [];
+    outline.forEach(n => {
+      if (kindOf(n.it) === 'parent') n.children.forEach((c, j) => out.push(Object.assign({ firstOfParent: j === 0, parentLabel: n.label }, c)));
+      else out.push(n);
+    });
+    return out;
+  }
+  function labelFor(items, id) {
+    for (const n of buildOutline(items)) { if (n.it.id === id) return n.label; for (const c of n.children) if (c.it.id === id) return c.label; }
+    return '';
+  }
+  function itemCardHTML(node) {
+    const it = node.it, multi = kindOf(it) === 'multi', n = (it.areas || []).length;
+    const sub = multi ? n + ' item' + (n === 1 ? '' : 's') + ' measured in this photo' : (it.notes || '');
+    return '<div class="card item-card" data-id="' + it.id + '"><img src="' + (it.thumb || it.photo) + '" alt=""><div class="body"><div class="num">ITEM ' + node.label + (multi ? ' · MULTIPLE' : '') + '</div><div class="name">' + esc(it.name) + '</div><div class="notes">' + esc(sub) + '</div></div></div>';
+  }
+  function groupHTML(node) {
+    const g = node.it;
+    return '<div class="card group"><div class="group-head">' + (g.thumb || g.photo ? '<img src="' + (g.thumb || g.photo) + '" alt="">' : '') +
+      '<div class="gi"><div class="num">PARENT ITEM ' + node.label + '</div><div class="name">' + esc(g.name) + '</div>' + (g.notes ? '<div class="notes">' + esc(g.notes) + '</div>' : '') + '</div>' +
+      '<div class="row"><button class="btn btn-secondary" data-gedit="' + g.id + '">Edit</button><button class="btn btn-primary" data-gadd="' + g.id + '">＋ Add Item</button></div></div>' +
+      (node.children.length ? '<div class="list">' + node.children.map(itemCardHTML).join('') + '</div>' : '<p class="sub" style="margin:12px 0 0">No items under this parent yet. Tap <b>＋ Add Item</b>.</p>') + '</div>';
+  }
+  async function chooseNewItem(pid, parentId, parentName, justCreated) {
+    const opts = [['single', '📏', 'Single Item', 'One width and height measurement'],
+      ['multi', '🔲', 'Multiple Items', 'Several areas in one photo, e.g. a bank of windows']];
+    if (!parentId) opts.push(['parent', '📁', 'Parent Item', 'A group with its own photo; add items under it']);
+    const pick = await modal({
+      title: parentId ? (justCreated ? 'Add items to ' : 'Add to ') + parentName : 'New item',
+      body: (justCreated ? '<p>Now add the items that belong under this parent.</p>' : '') + '<div class="type-list">' + opts.map(o => '<button class="type-opt" data-k="' + o[0] + '"><span class="ico">' + o[1] + '</span><span class="tx"><b>' + o[2] + '</b><small>' + o[3] + '</small></span></button>').join('') + '</div>',
+      buttons: [{ label: justCreated ? 'Later' : 'Cancel', value: null }],
+      onOpen: (el, close) => el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => close(b.dataset.k))
+    });
+    if (!pick) return null;
+    if (pick === 'parent') go({ name: 'parent', projectId: pid });
+    else go({ name: 'item', projectId: pid, kind: pick, parentId: parentId || null });
+    return pick;
+  }
+  async function renderParent(projectId, itemId) {
+    const p = await Store.getProject(projectId);
+    const isNew = !itemId;
+    const g = (itemId && await Store.getItem(itemId)) || { id: uid(), projectId, kind: 'parent', name: '', notes: '', photo: null, thumb: null, created: Date.now() };
+    setTop(p.name + ' — ' + (isNew ? 'New Parent Item' : 'Parent Item'), true);
+    let photo = g.photo, thumb = g.thumb;
+    app.innerHTML = '<div class="form"><div class="card"><h1>' + (isNew ? 'New Parent Item' : 'Edit Parent Item') + '</h1>' +
+      '<p class="sub">A group, like a bank of windows. After saving, add single or multiple items under it.</p>' +
+      '<label class="field">Photo <span class="req">*</span></label><div class="proj-photo" id="gPhoto"></div>' +
+      field('gName', 'Name', g.name, 'text', 'e.g. Bank of windows — east side') +
+      '<label class="field">Description <span style="color:#777;font-weight:400">(optional)</span><div class="input-mic"><textarea id="gDesc" rows="3" placeholder="What this group covers">' + esc(g.notes || '') + '</textarea>' + micHTML('gDesc') + '</div></label>' +
+      '<div class="err" id="gErr"></div><button class="btn btn-primary btn-block" id="gSave">' + (isNew ? 'Create Parent Item' : 'Save Changes') + '</button>' +
+      (isNew ? '' : '<div style="text-align:center;margin-top:16px"><button class="btn btn-ghost" id="gDel">Delete this parent item</button></div>') + '</div></div>';
+    wireMics(app);
+    const drawPhoto = () => {
+      $('#gPhoto').innerHTML = photo
+        ? '<img src="' + (thumb || photo) + '" alt=""><button type="button" class="btn btn-secondary" id="gRetake">↻ Retake photo</button>'
+        : '<button type="button" class="photo-cta" id="gTake"><span>📷</span>Take a photo of the whole group</button>';
+      ($('#gTake') || $('#gRetake')).onclick = async () => { const shot = await pickPhoto(); if (shot) { photo = shot.photo; thumb = shot.thumb; drawPhoto(); $('#gErr').textContent = ''; } };
+    };
+    drawPhoto();
+    $('#gSave').onclick = async () => {
+      const name = $('#gName').value.trim();
+      const miss = []; if (!photo) miss.push('Photo'); if (!name) miss.push('Name');
+      if (miss.length) { $('#gErr').textContent = 'Please fill in: ' + miss.join(', '); return; }
+      Object.assign(g, { name, notes: $('#gDesc').value.trim(), photo, thumb, kind: 'parent', updated: Date.now() });
+      if (isNew) { const ex = await Store.items(projectId); g.seq = ex.length ? Math.max(...ex.map(x => x.seq || 0)) + 1 : 1; }
+      await Store.putItem(g); Backup.markDirty(projectId);
+      toast('Saved "' + name + '"');
+      go({ name: 'project', id: projectId, addTo: isNew ? g.id : null });
+    };
+    if ($('#gDel')) $('#gDel').onclick = async () => {
+      const kids = (await Store.items(projectId)).filter(x => x.parentId === g.id);
+      if (!(await confirmBox('Delete parent item?', 'Delete "' + g.name + '"' + (kids.length ? ' and the ' + kids.length + ' item(s) under it' : '') + '? This cannot be undone.', 'Delete', 'Cancel', true))) return;
+      for (const k of kids) await Store.deleteItem(k.id);
+      await Store.deleteItem(g.id); Backup.markDirty(projectId); toast('Deleted'); go({ name: 'project', id: projectId });
+    };
   }
 
   // ---------- PROJECT PHOTOS (extra photos of the whole project) ----------
@@ -501,24 +604,32 @@
     ed = null;
   }
 
-  async function renderItem(projectId, itemId) {
+  async function renderItem(projectId, itemId, kind, parentId) {
     const p = await Store.getProject(projectId);
     let item, isNew = !itemId;
     if (itemId) item = await Store.getItem(itemId);
-    if (!item) { isNew = true; item = { id: uid(), projectId, name: '', photo: null, imgW: 0, imgH: 0, marks: [], notes: '', created: Date.now() }; }
+    if (!item) {
+      isNew = true;
+      item = { id: uid(), projectId, kind: kind === 'multi' ? 'multi' : 'single', parentId: parentId || null, name: '', photo: null, imgW: 0, imgH: 0, marks: [], notes: '', created: Date.now() };
+      if (item.kind === 'multi') item.areas = [];
+    }
+    if (kindOf(item) === 'multi' && !item.areas) item.areas = [];
     const existing = await Store.items(projectId);
-    const itemNo = isNew ? existing.length + 1 : existing.findIndex(x => x.id === item.id) + 1;
-    setTop(p.name + ' — Item ' + itemNo, true);
+    const label = isNew ? '' : labelFor(existing, item.id);
+    const parent = item.parentId ? existing.find(x => x.id === item.parentId) : null;
+    setTop(p.name + ' — ' + (label ? 'Item ' + label : 'New ' + (item.kind === 'multi' ? 'multiple items' : 'item')) + (parent ? ' (' + parent.name + ')' : ''), true);
 
     ed = {
-      p, item, isNew, itemNo, stage: isNew ? 'photo' : 'notes', tool: null, color: MARK_COLORS[0],
-      selected: -1, drag: null, img: null, dirty: false, fit: null
+      p, item, isNew, itemNo: label, stage: isNew ? 'photo' : 'notes', tool: null, color: MARK_COLORS[0],
+      selected: -1, drag: null, img: null, dirty: false, fit: null,
+      area: kindOf(item) === 'multi' ? (item.areas.length ? 0 : -1) : -1, placing: false
     };
+    if (ed.area >= 0) { ed.color = areaColor(0); ed.tool = 'line'; }
 
     app.innerHTML =
       '<div class="editor">' +
       '<div class="photo-pane" id="pane">' +
-      '<div class="photo-empty" id="photoEmpty"><div style="font-size:60px">📷</div><h2 style="color:#fff">Item ' + itemNo + ': take a photo</h2><div>A photo is required for every survey item.</div><button class="btn btn-primary" id="takePhoto">Take Photo</button></div>' +
+      '<div class="photo-empty" id="photoEmpty"><div style="font-size:60px">📷</div><h2 style="color:#fff">' + (item.kind === 'multi' ? 'Multiple items: take a photo' : 'Take a photo of the item') + '</h2><div>' + (item.kind === 'multi' ? 'Take one photo that shows all the items you will measure.' : 'A photo is required for every survey item.') + '</div><button class="btn btn-primary" id="takePhoto">Take Photo</button></div>' +
       '<canvas id="cv" class="hidden"></canvas>' +
       '<div class="float-bar hidden" id="floatBar"></div>' +
       '</div>' +
@@ -539,34 +650,59 @@
     renderSide();
   }
 
+  const isMulti = () => !!ed && kindOf(ed.item) === 'multi';
+  const area = () => (isMulti() && ed.area >= 0) ? ed.item.areas[ed.area] : null;
+  const NO_MARKS = [];
+  function curMarks() { if (isMulti()) { const a = area(); return a ? a.marks : NO_MARKS; } return ed.item.marks; }
+  function allMarks(it) { return kindOf(it) === 'multi' ? (it.areas || []).flatMap(a => a.marks) : (it.marks || []); }
+  function startPlacing() {
+    if (!finishPending()) return;
+    ed.placing = true; ed.area = -1; ed.selected = -1;
+    renderSide(); draw();
+    toast('Tap the area of the photo you are going to measure.');
+  }
+
   function renderSide() {
     const side = $('#side'); if (!side || !ed) return;
-    const it = ed.item, st = ed.stage;
+    const it = ed.item, st = ed.stage, multi = isMulti(), tgt = multi ? area() : it;
     let h = '';
-    h += '<div class="card"><div class="item-name-display"><span>' + (it.name ? esc(it.name) : '<span style="color:#999">Item ' + ed.itemNo + '</span>') + '</span>' +
+    h += '<div class="card"><div class="item-name-display"><span>' + (it.name ? esc(it.name) : '<span style="color:#999">' + (multi ? 'Multiple items' : 'New item') + '</span>') + '</span>' +
       (it.name ? '<button class="btn btn-secondary" id="renameBtn">Rename</button>' : '') + '</div>' +
       (it.photo ? '<button class="btn btn-ghost" id="retakeBtn" style="padding:6px 0;min-height:0">↻ Retake photo</button>' : '') + '</div>';
 
-    if (st === 'mark' || st === 'notes') {
-      h += '<div class="card"><b>Measurement marks</b><div class="tools" style="margin-top:10px">' +
+    if (multi && st !== 'photo') {
+      h += '<div class="card"><b>Items in this photo</b>' +
+        (it.areas.length ? '<div class="areas">' + it.areas.map((a, i) => '<button class="area-chip' + (i === ed.area ? ' active' : '') + '" data-area="' + i + '" style="--c:' + areaColor(i) + '"><span class="dot">' + letter(i) + '</span><span class="dt">' + esc(dimText(a)) + '</span></button>').join('') + '</div>' : '') +
+        (ed.placing ? '<div class="hint place-hint">👆 Tap the area of the photo you are going to measure.</div>' + (it.areas.length ? '<button class="btn btn-secondary btn-block" id="cancelPlace">Cancel</button>' : '')
+          : (!it.areas.length ? '<button class="btn btn-primary btn-block" id="selectArea" style="margin-top:10px">📍 Select Item in Photo</button>' : '')) + '</div>';
+    }
+    const canMark = (st === 'mark' || st === 'notes') && (!multi || (tgt && !ed.placing));
+    if (canMark) {
+      h += '<div class="card"><b>' + (multi ? 'Measure item ' + letter(ed.area) : 'Measurement marks') + '</b><div class="tools" style="margin-top:10px">' +
         '<button class="tool' + (ed.tool === 'line' ? ' active' : '') + '" data-tool="line">📏 Draw Line</button>' +
         '<button class="tool' + (ed.tool === 'text' ? ' active' : '') + '" data-tool="text">🔤 Text</button></div>' +
-        '<div class="colors">' + MARK_COLORS.map(c => '<button class="swatch' + (c === ed.color ? ' active' : '') + '" data-color="' + c + '" style="background:' + c + '"></button>').join('') + '</div>' +
+        (multi ? '' : '<div class="colors">' + MARK_COLORS.map(c => '<button class="swatch' + (c === ed.color ? ' active' : '') + '" data-color="' + c + '" style="background:' + c + '"></button>').join('') + '</div>') +
         '<div class="hint">' + toolHint() + '</div></div>';
     }
-    if (st === 'mark') {
+    if (st === 'mark' && canMark) {
       h += '<div class="actions"><button class="btn btn-primary btn-block" id="doneMarks">Done Marking → Notes</button></div>';
     }
-    if (st === 'notes') {
-      h += '<div class="card"><b>Size</b> <span style="color:#777;font-weight:400">(for the summary table)</span>' +
-        '<div class="dims"><label>Width<input type="text" id="dimW" value="' + esc(it.width || '') + '" placeholder="e.g. 96&quot;"></label>' +
-        '<label>Height<input type="text" id="dimH" value="' + esc(it.height || '') + '" placeholder="e.g. 60&quot;"></label></div></div>';
-      h += '<div class="card"><b>Notes</b> <span style="color:#777;font-weight:400">(optional)</span>' +
-        '<div class="input-mic"><textarea id="notes" rows="5" placeholder="Unique features, materials, mounting, access, power…">' + esc(it.notes || '') + '</textarea>' + micHTML('notes') + '</div></div>' +
-        '<div class="actions">' +
-        '<button class="btn btn-primary btn-block" id="saveNext">Save and Create Next Item</button>' +
-        '<button class="btn btn-secondary btn-block" id="finish">Finish</button>' +
-        (!ed.isNew ? '<button class="btn btn-ghost" id="delItem">Delete this item</button>' : '') +
+    if (st === 'notes' && canMark) {
+      h += '<div class="card"><b>Size' + (multi ? ' of item ' + letter(ed.area) : '') + '</b> <span style="color:#777;font-weight:400">(for the summary table)</span>' +
+        '<div class="dims"><label>Width<input type="text" id="dimW" value="' + esc(tgt.width || '') + '" placeholder="e.g. 96&quot;"></label>' +
+        '<label>Height<input type="text" id="dimH" value="' + esc(tgt.height || '') + '" placeholder="e.g. 60&quot;"></label></div></div>';
+      h += '<div class="card"><b>Notes' + (multi ? ' for item ' + letter(ed.area) : '') + '</b> <span style="color:#777;font-weight:400">(optional)</span>' +
+        '<div class="input-mic"><textarea id="notes" rows="' + (multi ? 3 : 5) + '" placeholder="Unique features, materials, mounting, access, power…">' + esc(tgt.notes || '') + '</textarea>' + micHTML('notes') + '</div></div>';
+    }
+    if (st === 'notes' && (!multi || it.areas.length)) {
+      h += '<div class="actions">' +
+        (multi ? '<button class="btn btn-primary btn-block" id="nextArea">📍 Select Next Item in Photo</button>' +
+                 '<button class="btn btn-secondary btn-block" id="finish">Finish</button>' +
+                 '<button class="btn btn-secondary btn-block" id="saveNext">Save and Create Next Item</button>' +
+                 (tgt && !ed.placing ? '<button class="btn btn-ghost" id="delArea">Delete item ' + letter(ed.area) + '</button>' : '')
+               : '<button class="btn btn-primary btn-block" id="saveNext">Save and Create Next Item</button>' +
+                 '<button class="btn btn-secondary btn-block" id="finish">Finish</button>') +
+        (!ed.isNew ? '<button class="btn btn-ghost" id="delItem">Delete ' + (multi ? 'this whole photo' : 'this item') + '</button>' : '') +
         '</div>';
     }
     side.innerHTML = h;
@@ -575,37 +711,61 @@
     const q = (s) => side.querySelector(s);
     if (q('#renameBtn')) q('#renameBtn').onclick = askName;
     if (q('#retakeBtn')) q('#retakeBtn').onclick = async () => {
-      if (it.marks.length && !(await confirmBox('Retake photo?', 'Retaking the photo removes the measurement marks on this item.', 'Retake', 'Cancel'))) return;
+      const has = multi ? it.areas.length : it.marks.length;
+      if (has && !(await confirmBox('Retake photo?', multi ? 'Retaking the photo removes the items you selected and their measurements.' : 'Retaking the photo removes the measurement marks on this item.', 'Retake', 'Cancel'))) return;
       takePhoto(true);
+    };
+    side.querySelectorAll('[data-area]').forEach(b => b.onclick = () => {
+      const i = +b.dataset.area; if (i === ed.area && !ed.placing) return;
+      if (!finishPending()) return;
+      ed.area = i; ed.placing = false; ed.selected = -1; ed.color = areaColor(i); ed.tool = ed.tool || 'line';
+      if (ed.stage !== 'mark') ed.stage = 'notes';
+      renderSide(); draw();
+    });
+    if (q('#selectArea')) q('#selectArea').onclick = () => startPlacing();
+    if (q('#nextArea')) q('#nextArea').onclick = () => { if (!finishPending()) return; ed.stage = 'mark'; startPlacing(); };
+    if (q('#cancelPlace')) q('#cancelPlace').onclick = () => { ed.placing = false; ed.area = it.areas.length - 1; ed.stage = 'notes'; ed.color = areaColor(ed.area); renderSide(); draw(); };
+    if (q('#delArea')) q('#delArea').onclick = async () => {
+      if (!(await confirmBox('Delete item ' + letter(ed.area) + '?', 'Remove item ' + letter(ed.area) + ' and its measurements from this photo?', 'Delete', 'Cancel', true))) return;
+      it.areas.splice(ed.area, 1);
+      it.areas.forEach((a, i) => a.marks.forEach(m => { m.color = areaColor(i); }));
+      ed.area = it.areas.length ? Math.min(ed.area, it.areas.length - 1) : -1; ed.selected = -1; ed.dirty = true;
+      if (ed.area >= 0) ed.color = areaColor(ed.area);
+      renderSide(); draw();
     };
     side.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => { if (!finishPending()) return; ed.tool = b.dataset.tool; ed.selected = -1; renderSide(); draw(); });
     side.querySelectorAll('[data-color]').forEach(b => b.onclick = () => {
       ed.color = b.dataset.color;
-      if (ed.selected >= 0) { it.marks[ed.selected].color = ed.color; ed.dirty = true; draw(); }
+      if (ed.selected >= 0 && curMarks()[ed.selected]) { curMarks()[ed.selected].color = ed.color; ed.dirty = true; draw(); }
       renderSide();
     });
     if (q('#doneMarks')) q('#doneMarks').onclick = async () => {
       if (!finishPending()) return;
       ed.selected = -1; draw(); updateFloat();
-      await infoBox('Notes', 'Make note of any unique features of the surveyed item.');
-      guessDims(it);
+      await infoBox('Notes', 'Make note of any unique features of the surveyed item' + (multi ? ' ' + letter(ed.area) : '') + '.');
+      guessDims(tgt);
       ed.stage = 'notes'; renderSide();
       const n = $('#notes'); if (n) n.focus();
     };
-    if (q('#dimW')) q('#dimW').addEventListener('input', (e) => { it.width = e.target.value; ed.dirty = true; });
-    if (q('#dimH')) q('#dimH').addEventListener('input', (e) => { it.height = e.target.value; ed.dirty = true; });
-    if (q('#notes')) q('#notes').addEventListener('input', (e) => { it.notes = e.target.value; ed.dirty = true; });
+    if (q('#dimW')) q('#dimW').addEventListener('input', (e) => { tgt.width = e.target.value; ed.dirty = true; refreshChips(); });
+    if (q('#dimH')) q('#dimH').addEventListener('input', (e) => { tgt.height = e.target.value; ed.dirty = true; refreshChips(); });
+    if (q('#notes')) q('#notes').addEventListener('input', (e) => { tgt.notes = e.target.value; ed.dirty = true; });
     if (q('#saveNext')) q('#saveNext').onclick = () => saveItem(true);
     if (q('#finish')) q('#finish').onclick = () => saveItem(false);
     if (q('#delItem')) q('#delItem').onclick = async () => {
-      if (await confirmBox('Delete item?', 'Delete "' + it.name + '" from this survey? This cannot be undone.', 'Delete', 'Cancel', true)) {
+      if (await confirmBox(multi ? 'Delete this photo?' : 'Delete item?', 'Delete "' + it.name + '"' + (multi ? ' and all ' + it.areas.length + ' item(s) measured in it' : '') + ' from this survey? This cannot be undone.', 'Delete', 'Cancel', true)) {
         await Store.deleteItem(it.id); Backup.markDirty(it.projectId); ed.dirty = false; toast('Item deleted'); go({ name: 'project', id: ed.p.id });
       }
     };
   }
+  function refreshChips() {
+    if (!isMulti()) return;
+    document.querySelectorAll('.area-chip .dt').forEach((el, i) => { const a = ed.item.areas[i]; if (a) el.textContent = dimText(a); });
+  }
   // Fill Width/Height from text labels like 96" W or H: 60" if the fields are empty
   function guessDims(it) {
-    for (const m of it.marks) {
+    if (!it) return;
+    for (const m of it.marks || []) {
       if (m.type !== 'text') continue;
       const t = m.text.trim();
       let x;
@@ -621,7 +781,7 @@
 
   // returns false (and nags) if a line is still waiting for Set Line
   function finishPending() {
-    const i = ed.item.marks.findIndex(m => m.type === 'line' && !m.set);
+    const i = curMarks().findIndex(m => m.type === 'line' && !m.set);
     if (i < 0) return true;
     ed.selected = i; draw(); updateFloat();
     toast('Tap "Set Line" to lock in your line first (or delete it).');
@@ -630,8 +790,8 @@
 
   async function askName() {
     const v = await promptText({
-      title: 'Name this item', message: 'What is the item in the photo?', value: ed.item.name,
-      placeholder: 'e.g. Monument sign — north entrance', okLabel: 'Save Name', cancel: ed.item.name ? 'Cancel' : null
+      title: isMulti() ? 'Name this photo' : 'Name this item', message: isMulti() ? 'What does this photo show?' : 'What is the item in the photo?', value: ed.item.name,
+      placeholder: isMulti() ? 'e.g. Bank of windows — lobby' : 'e.g. Monument sign — north entrance', okLabel: 'Save Name', cancel: ed.item.name ? 'Cancel' : null
     });
     if (v) { ed.item.name = v; ed.dirty = true; renderSide(); }
     return v;
@@ -647,6 +807,7 @@
       try {
         const dataUrl = await shrinkPhoto(f);
         ed.item.photo = dataUrl; ed.item.marks = []; ed.selected = -1; ed.dirty = true;
+        if (isMulti()) { ed.item.areas = []; ed.area = -1; ed.placing = false; }
         await loadPhoto(dataUrl);
       } catch (e) { b.close(); infoBox('Photo problem', 'That photo could not be loaded. Please try again.'); return; }
       b.close();
@@ -654,6 +815,16 @@
       // forced flow: name -> marks prompt
       if (!ed.item.name) { while (!(await askName())) { /* name is required */ } }
       ed.stage = 'mark';
+      if (isMulti()) {
+        await modal({
+          title: 'Multiple items',
+          body: '<p>Tap <b>Select Item in Photo</b>, then tap the first area of the photo you are going to measure. Each item gets its own letter, lines, size and notes.</p>',
+          buttons: [{ label: '📍 Select Item in Photo', cls: 'btn-primary', value: true }]
+        });
+        ed.tool = 'line';
+        startPlacing();
+        return;
+      }
       const choice = await modal({
         title: 'Measurements',
         body: '<p>Add measurement marks to the item in the photo.</p><div class="choice-row">' +
@@ -768,6 +939,29 @@
       }
     });
   }
+  // Lettered markers for the items in a Multiple Items photo
+  function markerRadius(imgW, imgH, unit) { return Math.max(11, Math.max(imgW, imgH) * 0.026 * unit); }
+  function drawAreaMarkers(ctx, it, map, imgW, imgH, unit, active) {
+    const r = markerRadius(imgW, imgH, unit);
+    (it.areas || []).forEach((a, i) => {
+      const [x, y] = map(a.x, a.y), c = areaColor(i), dark = isLight(c);
+      if (i === active) {
+        ctx.beginPath(); ctx.arc(x, y, r * 1.6, 0, Math.PI * 2);
+        ctx.lineWidth = Math.max(2, r * 0.18); ctx.strokeStyle = '#fff'; ctx.setLineDash([r * 0.45, r * 0.3]); ctx.stroke(); ctx.setLineDash([]);
+      }
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill();
+      ctx.lineWidth = Math.max(2, r * 0.16); ctx.strokeStyle = dark ? '#111' : '#fff'; ctx.stroke();
+      ctx.fillStyle = dark ? '#111' : '#fff'; ctx.font = '800 ' + (r * 1.15) + 'px "Helvetica Neue", Roboto, Arial, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(letter(i), x, y + r * 0.06);
+    });
+  }
+  // All marks of an item (single or multiple), for thumbnails and the PDF
+  function drawItemMarks(ctx, it, map, imgW, imgH, unit) {
+    if (kindOf(it) === 'multi') {
+      (it.areas || []).forEach(a => drawMarks(ctx, a.marks, map, imgW, imgH, unit, {}));
+      drawAreaMarkers(ctx, it, map, imgW, imgH, unit, -1);
+    } else drawMarks(ctx, it.marks || [], map, imgW, imgH, unit, {});
+  }
   function isLight(hex) { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150; }
   function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 
@@ -777,13 +971,18 @@
     ctx.setTransform(f.dpr, 0, 0, f.dpr, 0, 0);
     ctx.clearRect(0, 0, f.W, f.H);
     ctx.drawImage(ed.img, f.ox, f.oy, ed.item.imgW * f.s, ed.item.imgH * f.s);
-    drawMarks(ctx, ed.item.marks, toScreen, ed.item.imgW, ed.item.imgH, f.s, { editing: true, selected: ed.selected });
+    if (isMulti()) {
+      ed.item.areas.forEach((a, i) => drawMarks(ctx, a.marks, toScreen, ed.item.imgW, ed.item.imgH, f.s, i === ed.area ? { editing: true, selected: ed.selected } : {}));
+      drawAreaMarkers(ctx, ed.item, toScreen, ed.item.imgW, ed.item.imgH, f.s, ed.area);
+    } else {
+      drawMarks(ctx, ed.item.marks, toScreen, ed.item.imgW, ed.item.imgH, f.s, { editing: true, selected: ed.selected });
+    }
     updateFloat();
   }
 
   function updateFloat() {
     const bar = $('#floatBar'); if (!bar || !ed) return;
-    const m = ed.item.marks[ed.selected];
+    const m = curMarks()[ed.selected];
     if (!m) { bar.classList.add('hidden'); bar.innerHTML = ''; bar.dataset.sig = ''; return; }
     let h = '';
     if (m.type === 'line' && !m.set) h = '<button class="btn btn-primary" data-act="set">✓ Set Line</button><button class="btn btn-secondary" data-act="del">Delete</button>';
@@ -793,14 +992,14 @@
     bar.dataset.sig = h; bar.innerHTML = h; bar.classList.remove('hidden');
     bar.querySelectorAll('[data-act]').forEach(b => b.onclick = async (e) => {
       e.stopPropagation();
-      const mk = ed.item.marks[ed.selected]; if (!mk) return;
+      const mk = curMarks()[ed.selected]; if (!mk) return;
       const a = b.dataset.act;
       if (a === 'set') { mk.set = true; ed.selected = -1; }
       else if (a === 'adjust') { mk.set = false; }
       else if (a === 'del') {
         const what = mk.type === 'text' ? 'label "' + mk.text + '"' : 'measurement line';
         if (!(await confirmBox('Delete ' + (mk.type === 'text' ? 'label' : 'line') + '?', 'Delete this ' + what + ' from the photo?', 'Delete', 'Cancel', true))) return;
-        ed.item.marks.splice(ed.selected, 1); ed.selected = -1;
+        curMarks().splice(ed.selected, 1); ed.selected = -1;
       }
       else if (a === 'done') { ed.selected = -1; }
       else if (a === 'bigger') { mk.size = Math.min(3, (mk.size || 1) * 1.25); }
@@ -810,8 +1009,17 @@
     });
   }
 
+  function markerHit(sx, sy) {
+    if (!isMulti()) return -1;
+    const r = markerRadius(ed.item.imgW, ed.item.imgH, ed.fit.s) + 10;
+    for (let i = ed.item.areas.length - 1; i >= 0; i--) {
+      const [x, y] = toScreen(ed.item.areas[i].x, ed.item.areas[i].y);
+      if (Math.hypot(sx - x, sy - y) < r) return i;
+    }
+    return -1;
+  }
   function hitTest(sx, sy) {
-    const marks = ed.item.marks;
+    const marks = curMarks();
     // handles of editable lines first
     for (let i = marks.length - 1; i >= 0; i--) {
       const m = marks[i];
@@ -846,7 +1054,24 @@
       if (!ed || !ed.img || ed.stage === 'photo') return;
       e.preventDefault(); cv.setPointerCapture(e.pointerId);
       const [sx, sy] = pos(e);
-      const marks = ed.item.marks;
+      if (isMulti()) {
+        if (ed.placing) {
+          const [nx, ny] = toNorm(sx, sy);
+          ed.item.areas.push({ id: uid(), x: nx, y: ny, marks: [], width: '', height: '', notes: '' });
+          ed.area = ed.item.areas.length - 1; ed.placing = false; ed.stage = 'mark'; ed.tool = 'line'; ed.color = areaColor(ed.area); ed.dirty = true;
+          renderSide(); draw();
+          toast('Item ' + letter(ed.area) + ' selected. Draw its width and height lines.');
+          return;
+        }
+        const mi = markerHit(sx, sy);
+        if (mi >= 0 && mi !== ed.area) {
+          if (!finishPending()) return;
+          ed.area = mi; ed.selected = -1; ed.color = areaColor(mi); ed.tool = ed.tool || 'line'; if (ed.stage !== 'mark') ed.stage = 'notes';
+          renderSide(); draw(); return;
+        }
+        if (!area()) { toast(ed.item.areas.length ? 'Tap a letter to pick an item, or Select Next Item in Photo.' : 'Tap "Select Item in Photo" first.'); return; }
+      }
+      const marks = curMarks();
       const pending = marks.findIndex(m => m.type === 'line' && !m.set);
       const hit = hitTest(sx, sy);
 
@@ -882,7 +1107,7 @@
     });
     cv.addEventListener('pointermove', (e) => {
       if (!ed || !ed.drag) return;
-      const [sx, sy] = pos(e), d = ed.drag, m = ed.item.marks[d.i]; if (!m) return;
+      const [sx, sy] = pos(e), d = ed.drag, m = curMarks()[d.i]; if (!m) return;
       if (Math.hypot(sx - d.sx, sy - d.sy) > 6) d.moved = true;
       if (!d.moved) return;
       const [nx, ny] = toNorm(sx, sy);
@@ -897,7 +1122,7 @@
     });
     const end = () => {
       if (!ed || !ed.drag) return;
-      const d = ed.drag, m = ed.item.marks[d.i];
+      const d = ed.drag, m = curMarks()[d.i];
       if (d.isNew && m) {
         const [x1, y1] = toScreen(m.x1, m.y1), [x2, y2] = toScreen(m.x2, m.y2);
         if (Math.hypot(x2 - x1, y2 - y1) < 30) {
@@ -919,16 +1144,21 @@
     if (!it.photo) { infoBox('Photo required', 'Take a photo of the item first.'); return; }
     if (!it.name) { if (!(await askName())) return; }
     if (!finishPending()) return;
-    const n = $('#notes'); if (n) it.notes = n.value.trim();
-    const dw = $('#dimW'), dh = $('#dimH');
-    if (dw) it.width = dw.value.trim();
-    if (dh) it.height = dh.value.trim();
+    const multi = isMulti();
+    if (multi && !it.areas.length) { infoBox('Select an item in the photo', 'Tap "Select Item in Photo" and measure at least one item before saving.'); return; }
+    const tgt = multi ? area() : it;
+    if (tgt) {
+      const n = $('#notes'); if (n) tgt.notes = n.value.trim();
+      const dw = $('#dimW'), dh = $('#dimH');
+      if (dw) tgt.width = dw.value.trim();
+      if (dh) tgt.height = dh.value.trim();
+    }
     const b = busy('Saving…');
     try {
-      it.marks.forEach(m => delete m._box);
+      allMarks(it).forEach(m => delete m._box);
       if (ed.isNew) {
         const ex = await Store.items(it.projectId);
-        it.seq = ex.length ? Math.max(...ex.map(x => x.seq)) + 1 : 1;
+        it.seq = ex.length ? Math.max(...ex.map(x => x.seq || 0)) + 1 : 1;
       }
       it.thumb = await composite(it, 640, 0.8);
       it.updated = Date.now();
@@ -941,7 +1171,11 @@
     ed.dirty = false;
     toast('Saved "' + it.name + '"');
     const pid = it.projectId;
-    if (next) go({ name: 'item', projectId: pid });
+    if (next) {
+      const parent = it.parentId ? await Store.getItem(it.parentId) : null;
+      const picked = await chooseNewItem(pid, parent ? parent.id : null, parent && parent.name);
+      if (!picked) go({ name: 'project', id: pid });
+    }
     else go({ name: 'project', id: pid, askPhotos: true });
   }
 
@@ -955,7 +1189,7 @@
         const c = document.createElement('canvas'); c.width = w; c.height = h;
         const ctx = c.getContext('2d');
         ctx.drawImage(im, 0, 0, w, h);
-        drawMarks(ctx, it.marks || [], (x, y) => [x * w, y * h], im.naturalWidth, im.naturalHeight, k, {});
+        drawItemMarks(ctx, it, (x, y) => [x * w, y * h], im.naturalWidth, im.naturalHeight, k);
         res({ url: c.toDataURL('image/jpeg', q), w, h }.url);
       };
       im.onerror = () => rej(new Error('photo could not be read'));
@@ -991,6 +1225,29 @@
     const red = [175, 30, 45], gray = [120, 121, 123], ink = [29, 29, 31];
 
     const headName = (p.client ? p.client + '  —  ' : '') + p.name;
+    const outline = buildOutline(items);
+    const imgDims = (src) => new Promise(res => { const im = new Image(); im.onload = () => res({ w: im.naturalWidth, h: im.naturalHeight }); im.onerror = () => res(null); im.src = src; });
+    // Summary rows: headings for parents and multi-item photos, then a row per measurement
+    const srows = [];
+    const pushItem = (n, level) => {
+      if (kindOf(n.it) === 'multi') {
+        srows.push({ head: n.label + '.  ' + n.it.name, level, shade: [238, 238, 240] });
+        (n.it.areas || []).forEach((a, i) => srows.push({ cells: ['Item ' + n.label + letter(i), a.width || '—', a.height || '—', a.notes || ''], level: level + 1 }));
+      } else srows.push({ cells: [n.label + '. ' + n.it.name, n.it.width || '—', n.it.height || '—', n.it.notes || ''], level });
+    };
+    outline.forEach(n => {
+      if (kindOf(n.it) === 'parent') { srows.push({ head: n.label + '.  ' + n.it.name, level: 0, shade: [222, 222, 226], parent: true }); n.children.forEach(c => pushItem(c, 1)); }
+      else pushItem(n, 0);
+    });
+    const measuredCount = srows.filter(r => r.cells).length;
+    // Pages in order: each single / multiple item; a parent shows as a heading on its first item's page
+    const pages = [];
+    outline.forEach(n => {
+      if (kindOf(n.it) === 'parent') {
+        if (!n.children.length) pages.push({ parentOnly: n });
+        n.children.forEach((c, j) => pages.push(Object.assign({ parentNode: j === 0 ? n : null }, c)));
+      } else pages.push(n);
+    });
     const footer = () => {
       doc.setDrawColor(...red); doc.setLineWidth(1.5); doc.line(M, PH - 46, PW - M, PH - 46);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...gray);
@@ -1010,7 +1267,7 @@
       doc.splitTextToSize(p.name, PW - 2 * M - 40).forEach(l => { doc.text(l, PW / 2, y - 4, { align: 'center' }); y += 24; });
     }
     y += 20;
-    const rows = [['Client', p.client || '—'], ['Project', p.name], ['Date', fmtDate(p.date)], ['Address', p.address], ['Surveyed by', p.surveyor], ['Items surveyed', String(items.length)]];
+    const rows = [['Client', p.client || '—'], ['Project', p.name], ['Date', fmtDate(p.date)], ['Address', p.address], ['Surveyed by', p.surveyor], ['Items surveyed', String(measuredCount)]];
     rows.forEach(([k, v]) => {
       doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...gray); doc.text(k.toUpperCase(), 130, y);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(13); doc.setTextColor(...ink);
@@ -1020,41 +1277,107 @@
     doc.setDrawColor(220); doc.setLineWidth(0.75); doc.line(150, y, PW - 150, y); y += 26;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...red); doc.text('ITEMS', 150, y); y += 20;
     doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5); doc.setTextColor(...ink);
-    for (let i = 0; i < items.length; i++) {
-      if (y > PH - 80) { footer(); doc.addPage(); y = 70; }
-      doc.text((i + 1) + '.  ' + items[i].name, 150, y, { maxWidth: PW - 300 }); y += 18;
-    }
+    const coverLine = (text, x) => { if (y > PH - 80) { footer(); doc.addPage(); y = 70; } doc.text(text, x, y, { maxWidth: PW - 150 - x }); y += 18; };
+    outline.forEach(n => {
+      const k = kindOf(n.it), cnt = (n.it.areas || []).length;
+      coverLine(n.label + '.  ' + n.it.name + (k === 'multi' ? '  (' + cnt + ' items)' : ''), 150);
+      n.children.forEach(c => coverLine(c.label + '  ' + c.it.name + (kindOf(c.it) === 'multi' ? '  (' + (c.it.areas || []).length + ' items)' : ''), 172));
+    });
     footer();
 
-    // One item per page
-    for (let i = 0; i < items.length; i++) {
-      progress('Adding item ' + (i + 1) + ' of ' + items.length + '…');
-      const it = items[i];
-      doc.addPage();
+    // One page per single / multiple item (parents appear as a heading block)
+    const pageHead = (right) => {
       if (logo) { const lh = 30, lw = lh * logo.w / logo.h; doc.addImage(logo.url, 'JPEG', M, 26, lw, lh); }
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...gray);
       doc.text(headName, PW - M, 38, { align: 'right', maxWidth: 330 });
-      doc.text('Item ' + (i + 1) + ' of ' + items.length, PW - M, 51, { align: 'right' });
+      doc.text(right, PW - M, 51, { align: 'right' });
       doc.setFillColor(...red); doc.rect(M, 66, PW - 2 * M, 3, 'F');
-      let yy = 96;
+    };
+    const parentBlock = async (pn, yy) => {
+      const g = pn.it, bw = 130, bh = 96, tx = M + bw + 26, tw = PW - M - tx - 12;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
+      const desc = g.notes ? doc.splitTextToSize(g.notes, tw).slice(0, 5) : [];
+      const h = Math.max(bh + 16, 52 + desc.length * 13 + 12);
+      doc.setFillColor(246, 246, 247); doc.rect(M, yy, PW - 2 * M, h, 'F');
+      doc.setFillColor(...red); doc.rect(M, yy, 4, h, 'F');
+      const src = g.thumb || g.photo;
+      if (src) {
+        const d = await imgDims(src);
+        if (d) { const k = Math.min(bw / d.w, bh / d.h), w = d.w * k, hh = d.h * k; doc.addImage(src, 'JPEG', M + 12 + (bw - w) / 2, yy + 8 + (bh - hh) / 2, w, hh); }
+      }
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...red); doc.text('PARENT ITEM ' + pn.label, tx, yy + 22);
+      doc.setFontSize(14); doc.setTextColor(...ink); doc.text(doc.splitTextToSize(g.name, tw)[0], tx, yy + 40);
+      if (desc.length) { doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(70, 70, 72); doc.text(desc, tx, yy + 58, { lineHeightFactor: 1.24 }); }
+      return yy + h + 18;
+    };
+    // small table of the items inside a Multiple Items photo
+    const aCols = [{ h: 'Item', w: 74 }, { h: 'Width', w: 84 }, { h: 'Height', w: 84 }, { h: 'Notes', w: PW - 2 * M - 242 }];
+    const areaRows = (node) => (node.it.areas || []).map((a, i) => {
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+      const cells = [node.label + letter(i), a.width || '—', a.height || '—', a.notes || ''];
+      const wrapped = cells.map((t, k) => doc.splitTextToSize(String(t), aCols[k].w - 12));
+      return { i, wrapped, h: Math.max(...wrapped.map(w => w.length)) * 12.5 + 12 };
+    });
+
+    for (let pi = 0; pi < pages.length; pi++) {
+      const pg = pages[pi];
+      progress('Adding page ' + (pi + 1) + ' of ' + pages.length + '…');
+      doc.addPage();
+      if (pg.parentOnly) {
+        pageHead('Parent item ' + pg.parentOnly.label);
+        await parentBlock(pg.parentOnly, 90);
+        footer(); continue;
+      }
+      const it = pg.it, multi = kindOf(it) === 'multi';
+      pageHead('Item ' + pg.label);
+      let yy = 90;
+      if (pg.parentNode) yy = await parentBlock(pg.parentNode, yy);
+      yy += 6;
       doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...ink);
-      const title = doc.splitTextToSize((i + 1) + '.  ' + it.name, PW - 2 * M);
+      const title = doc.splitTextToSize(pg.label + '.  ' + it.name, PW - 2 * M);
       doc.text(title, M, yy); yy += 22 * title.length + 6;
-      if (it.width || it.height) {
+      if (!multi && (it.width || it.height)) {
         doc.setFont('helvetica', 'normal'); doc.setFontSize(12); doc.setTextColor(...gray);
         doc.text('Width: ' + (it.width || '—') + '     Height: ' + (it.height || '—'), M, yy - 4); yy += 14;
       }
 
       doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5);
-      const notesLines = it.notes ? doc.splitTextToSize(it.notes, PW - 2 * M) : [];
+      const notesLines = !multi && it.notes ? doc.splitTextToSize(it.notes, PW - 2 * M) : [];
       const notesH = notesLines.length ? Math.min(notesLines.length, 14) * 15 + 40 : 0;
-      const maxW = PW - 2 * M, maxH = PH - 70 - yy - notesH - 10;
+      const rowsA = multi ? areaRows(pg) : [];
+      const tableH = multi ? 22 + rowsA.reduce((a, r) => a + r.h, 0) + 24 : 0;
+      const maxW = PW - 2 * M, maxH = Math.max(220, PH - 70 - yy - notesH - tableH - 10);
       const img = await compositeSized(it, 1800, 0.85);
       const s = Math.min(maxW / img.w, maxH / img.h);
       const iw = img.w * s, ih = img.h * s;
       doc.addImage(img.url, 'JPEG', M + (maxW - iw) / 2, yy, iw, ih);
       doc.setDrawColor(200); doc.setLineWidth(0.5); doc.rect(M + (maxW - iw) / 2, yy, iw, ih);
-      yy += ih + 26;
+      yy += ih + 24;
+
+      if (multi) {
+        const head = () => {
+          doc.setFillColor(...red); doc.rect(M, yy, PW - 2 * M, 22, 'F');
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(255, 255, 255);
+          let x = M; aCols.forEach(c => { doc.text(c.h, x + 6, yy + 15); x += c.w; }); yy += 22;
+        };
+        if (yy + 22 + (rowsA[0] ? rowsA[0].h : 0) > PH - 64) { footer(); doc.addPage(); pageHead('Item ' + pg.label + ' (continued)'); yy = 90; }
+        head();
+        rowsA.forEach((r, n) => {
+          if (yy + r.h > PH - 64) { footer(); doc.addPage(); pageHead('Item ' + pg.label + ' (continued)'); yy = 90; head(); }
+          if (n % 2 === 1) { doc.setFillColor(246, 246, 247); doc.rect(M, yy, PW - 2 * M, r.h, 'F'); }
+          // colored dot matching the letter on the photo
+          const rgb = parseInt(areaColor(r.i).slice(1), 16);
+          doc.setFillColor(rgb >> 16, (rgb >> 8) & 255, rgb & 255); doc.circle(M + 10, yy + 10.5, 4, 'F');
+          let x = M;
+          r.wrapped.forEach((lines, k) => {
+            doc.setFont('helvetica', k === 0 ? 'bold' : 'normal'); doc.setFontSize(10); doc.setTextColor(...ink);
+            doc.text(lines, x + (k === 0 ? 19 : 6), yy + 15, { lineHeightFactor: 1.25 });
+            x += aCols[k].w;
+          });
+          doc.setDrawColor(215); doc.setLineWidth(0.5); doc.line(M, yy + r.h, PW - M, yy + r.h);
+          yy += r.h;
+        });
+      }
 
       if (notesLines.length) {
         doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...red); doc.text('NOTES', M, yy); yy += 17;
@@ -1100,17 +1423,30 @@
     };
     drawHead();
     doc.setFontSize(10);
-    items.forEach((it, i) => {
+    let stripe = 0;
+    srows.forEach((r) => {
+      const indent = r.level * 12;
+      if (r.head) {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5);
+        const lines = doc.splitTextToSize(r.head, PW - 2 * M - pad * 2 - indent);
+        const rh = lines.length * lineH + pad * 2;
+        if (ty + rh + 26 > PH - 64) { footer(); doc.addPage(); summaryHeader(); ty = 90; drawHead(); }
+        doc.setFillColor(...r.shade); doc.rect(M, ty, PW - 2 * M, rh, 'F');
+        if (r.parent) { doc.setFillColor(...red); doc.rect(M, ty, 3, rh, 'F'); }
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(...ink);
+        doc.text(lines, M + pad + indent, ty + pad + 9, { lineHeightFactor: lineH / 10.5 });
+        doc.setDrawColor(215); doc.setLineWidth(0.5); doc.line(M, ty + rh, PW - M, ty + rh);
+        ty += rh; stripe = 0; return;
+      }
       doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
-      const cells = [(i + 1) + '. ' + it.name, it.width || '—', it.height || '—', it.notes || ''];
-      const wrapped = cells.map((t, k) => doc.splitTextToSize(String(t), cols[k].w - pad * 2));
+      const wrapped = r.cells.map((t, k) => doc.splitTextToSize(String(t), cols[k].w - pad * 2 - (k === 0 ? indent : 0)));
       const rh = Math.max(...wrapped.map(w => w.length)) * lineH + pad * 2;
       if (ty + rh > PH - 64) { footer(); doc.addPage(); summaryHeader(); ty = 90; drawHead(); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); }
-      if (i % 2 === 1) { doc.setFillColor(246, 246, 247); doc.rect(M, ty, PW - 2 * M, rh, 'F'); }
+      if (stripe++ % 2 === 1) { doc.setFillColor(248, 248, 249); doc.rect(M, ty, PW - 2 * M, rh, 'F'); }
       let x = M;
       wrapped.forEach((lines, k) => {
         doc.setFont('helvetica', k === 0 ? 'bold' : 'normal'); doc.setTextColor(...ink);
-        doc.text(lines, x + pad, ty + pad + 9, { lineHeightFactor: lineH / 10 });
+        doc.text(lines, x + pad + (k === 0 ? indent : 0), ty + pad + 9, { lineHeightFactor: lineH / 10 });
         x += cols[k].w;
       });
       doc.setDrawColor(215); doc.setLineWidth(0.5); doc.line(M, ty + rh, PW - M, ty + rh);
