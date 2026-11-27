@@ -278,11 +278,14 @@
   async function go(v) {
     if (leaveGuard) { const ok = await leaveGuard(); if (!ok) return; }
     leaveGuard = null; teardownEditor();
+    const wasEditing = view.name === 'item';
     view = v;
+    if (wasEditing) Backup.schedule(3000);
     if (v.name === 'home') return renderHome();
     if (v.name === 'projectForm') return renderProjectForm(v.id);
     if (v.name === 'project') return renderProject(v.id);
     if (v.name === 'item') return renderItem(v.projectId, v.itemId);
+    if (v.name === 'backup') return renderBackup();
   }
   function parentOf(v) {
     if (v.name === 'item') return { name: 'project', id: v.projectId };
@@ -307,7 +310,7 @@
     app.innerHTML =
       '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:18px">' +
       '<div><h1>Site Surveys</h1><p class="sub" style="margin:0">Start a new survey or open a saved one.</p></div>' +
-      '<button class="btn btn-primary" id="newProj">＋ New Survey</button></div>' +
+      '<div class="row"><button class="btn btn-secondary" id="backupBtn">☁ Backup</button><button class="btn btn-primary" id="newProj">＋ New Survey</button></div></div>' +
       (projects.length ? '<div class="list">' + projects.map(p =>
         '<div class="card proj" data-id="' + p.id + '"><h3>' + esc(p.name) + '</h3><div class="meta">' + (p.client ? esc(p.client) + '<br>' : '') +
         esc(fmtDate(p.date)) + '<br>' + esc(p.address) + '<br>Surveyed by ' + esc(p.surveyor) + '<br><b>' + counts[p.id] + ' item' + (counts[p.id] === 1 ? '' : 's') + '</b></div></div>').join('') + '</div>'
@@ -320,6 +323,7 @@
       const el = $('#storeInfo'); if (el) el.textContent = label + (backend === 'idb' ? ' · backup copy on' : '') + (persisted ? ' · protected' : '');
     })();
     $('#newProj').onclick = () => go({ name: 'projectForm' });
+    $('#backupBtn').onclick = () => go({ name: 'backup' });
     app.querySelectorAll('.proj').forEach(c => c.onclick = () => go({ name: 'project', id: c.dataset.id }));
   }
 
@@ -344,6 +348,7 @@
       const proj = Object.assign({}, p, v, { id: p.id || uid(), created: p.created || Date.now() });
       try { await Store.putProject(proj); }
       catch (e) { $('#fErr').textContent = 'Could not save: ' + (e && e.message ? e.message : e); return; }
+      Backup.markDirty(proj.id);
       ls.set('lastSurveyor', v.surveyor);
       go({ name: 'project', id: proj.id });
     };
@@ -364,17 +369,19 @@
       '<div class="row"><button class="btn btn-secondary" id="editP">Edit Info</button>' +
       '<button class="btn btn-secondary" id="pdfP"' + (items.length ? '' : ' disabled') + '>⤓ Save as PDF</button>' +
       '<button class="btn btn-primary" id="newItem">＋ New Item</button></div></div>' +
+      '<div id="bkStatus" class="bk-status"></div>' +
       '<h2>Survey Items (' + items.length + ')</h2>' +
       (items.length ? '<div class="list">' + items.map((it, i) =>
         '<div class="card item-card" data-id="' + it.id + '"><img src="' + (it.thumb || it.photo) + '" alt=""><div class="body"><div class="num">ITEM ' + (i + 1) + '</div><div class="name">' + esc(it.name) + '</div><div class="notes">' + esc(it.notes || '') + '</div></div></div>').join('') + '</div>'
         : '<div class="card empty"><h2>No items yet</h2><p>Tap <b>New Item</b> to photograph and measure the first item.</p></div>') +
       '<div style="margin-top:30px;text-align:center"><button class="btn btn-ghost" id="delP">Delete this survey</button></div>';
+    Backup.showStatus(id);
     $('#editP').onclick = () => go({ name: 'projectForm', id });
     $('#newItem').onclick = () => go({ name: 'item', projectId: id });
     $('#pdfP').onclick = () => exportPDF(p, items);
     $('#delP').onclick = async () => {
       if (await confirmBox('Delete survey?', 'This permanently deletes "' + p.name + '" and all ' + items.length + ' item(s). This cannot be undone.', 'Delete', 'Cancel', true)) {
-        await Store.deleteProject(id); toast('Survey deleted'); go({ name: 'home' });
+        await Store.deleteProject(id); Backup.forget(id); toast('Survey deleted'); go({ name: 'home' });
       }
     };
     app.querySelectorAll('.item-card').forEach(c => c.onclick = () => go({ name: 'item', projectId: id, itemId: c.dataset.id }));
@@ -487,7 +494,7 @@
     if (q('#finish')) q('#finish').onclick = () => saveItem(false);
     if (q('#delItem')) q('#delItem').onclick = async () => {
       if (await confirmBox('Delete item?', 'Delete "' + it.name + '" from this survey? This cannot be undone.', 'Delete', 'Cancel', true)) {
-        await Store.deleteItem(it.id); ed.dirty = false; toast('Item deleted'); go({ name: 'project', id: ed.p.id });
+        await Store.deleteItem(it.id); Backup.markDirty(it.projectId); ed.dirty = false; toast('Item deleted'); go({ name: 'project', id: ed.p.id });
       }
     };
   }
@@ -817,6 +824,7 @@
       it.thumb = await composite(it, 640, 0.8);
       it.updated = Date.now();
       await Store.putItem(it);
+      Backup.markDirty(it.projectId);
     } catch (e) {
       b.close(); infoBox('Could not save', 'Something went wrong saving this item: ' + e.message); return;
     }
@@ -865,142 +873,148 @@
     });
   }
 
+  // Builds the report. progress(msg) is optional.
+  async function buildPDF(p, items, progress = () => {}) {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'pt', format: 'letter', compress: true });
+    const PW = 612, PH = 792, M = 40;
+    const logo = await logoData();
+    const red = [175, 30, 45], gray = [120, 121, 123], ink = [29, 29, 31];
+
+    const headName = (p.client ? p.client + '  —  ' : '') + p.name;
+    const footer = () => {
+      doc.setDrawColor(...red); doc.setLineWidth(1.5); doc.line(M, PH - 46, PW - M, PH - 46);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...gray);
+      doc.text(COMPANY_LINE, PW / 2, PH - 32, { align: 'center' });
+    };
+
+    // Cover page
+    if (logo) { const lw = 300, lh = lw * logo.h / logo.w; doc.addImage(logo.url, 'JPEG', (PW - lw) / 2, 70, lw, lh); }
+    let y = 70 + (logo ? 300 * logo.h / logo.w : 0) + 50;
+    doc.setFillColor(...red); doc.rect(M, y, PW - 2 * M, 4, 'F'); y += 44;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(...red);
+    doc.text('SITE SURVEY', PW / 2, y, { align: 'center' }); y += 34;
+    doc.setFontSize(26); doc.setTextColor(...ink);
+    doc.splitTextToSize(p.client || p.name, PW - 2 * M - 40).forEach(l => { doc.text(l, PW / 2, y, { align: 'center' }); y += 32; });
+    if (p.client) {
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(19); doc.setTextColor(...gray);
+      doc.splitTextToSize(p.name, PW - 2 * M - 40).forEach(l => { doc.text(l, PW / 2, y - 4, { align: 'center' }); y += 24; });
+    }
+    y += 20;
+    const rows = [['Client', p.client || '—'], ['Project', p.name], ['Date', fmtDate(p.date)], ['Address', p.address], ['Surveyed by', p.surveyor], ['Items surveyed', String(items.length)]];
+    rows.forEach(([k, v]) => {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...gray); doc.text(k.toUpperCase(), 130, y);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(13); doc.setTextColor(...ink);
+      const lines = doc.splitTextToSize(v, PW - 270 - M); doc.text(lines, 260, y); y += 22 * Math.max(1, lines.length) + 6;
+    });
+    y += 16;
+    doc.setDrawColor(220); doc.setLineWidth(0.75); doc.line(150, y, PW - 150, y); y += 26;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...red); doc.text('ITEMS', 150, y); y += 20;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5); doc.setTextColor(...ink);
+    for (let i = 0; i < items.length; i++) {
+      if (y > PH - 80) { footer(); doc.addPage(); y = 70; }
+      doc.text((i + 1) + '.  ' + items[i].name, 150, y, { maxWidth: PW - 300 }); y += 18;
+    }
+    footer();
+
+    // One item per page
+    for (let i = 0; i < items.length; i++) {
+      progress('Adding item ' + (i + 1) + ' of ' + items.length + '…');
+      const it = items[i];
+      doc.addPage();
+      if (logo) { const lh = 30, lw = lh * logo.w / logo.h; doc.addImage(logo.url, 'JPEG', M, 26, lw, lh); }
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...gray);
+      doc.text(headName, PW - M, 38, { align: 'right', maxWidth: 330 });
+      doc.text('Item ' + (i + 1) + ' of ' + items.length, PW - M, 51, { align: 'right' });
+      doc.setFillColor(...red); doc.rect(M, 66, PW - 2 * M, 3, 'F');
+      let yy = 96;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...ink);
+      const title = doc.splitTextToSize((i + 1) + '.  ' + it.name, PW - 2 * M);
+      doc.text(title, M, yy); yy += 22 * title.length + 6;
+      if (it.width || it.height) {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(12); doc.setTextColor(...gray);
+        doc.text('Width: ' + (it.width || '—') + '     Height: ' + (it.height || '—'), M, yy - 4); yy += 14;
+      }
+
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5);
+      const notesLines = it.notes ? doc.splitTextToSize(it.notes, PW - 2 * M) : [];
+      const notesH = notesLines.length ? Math.min(notesLines.length, 14) * 15 + 40 : 0;
+      const maxW = PW - 2 * M, maxH = PH - 70 - yy - notesH - 10;
+      const img = await compositeSized(it, 1800, 0.85);
+      const s = Math.min(maxW / img.w, maxH / img.h);
+      const iw = img.w * s, ih = img.h * s;
+      doc.addImage(img.url, 'JPEG', M + (maxW - iw) / 2, yy, iw, ih);
+      doc.setDrawColor(200); doc.setLineWidth(0.5); doc.rect(M + (maxW - iw) / 2, yy, iw, ih);
+      yy += ih + 26;
+
+      if (notesLines.length) {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...red); doc.text('NOTES', M, yy); yy += 17;
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5); doc.setTextColor(...ink);
+        for (const line of notesLines) {
+          if (yy > PH - 64) { footer(); doc.addPage(); yy = 70; doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5); doc.setTextColor(...ink); }
+          doc.text(line, M, yy); yy += 15;
+        }
+      }
+      footer();
+    }
+
+    // Summary table
+    progress('Adding summary…');
+    doc.addPage();
+    const summaryHeader = () => {
+      if (logo) { const lh = 30, lw = lh * logo.w / logo.h; doc.addImage(logo.url, 'JPEG', M, 26, lw, lh); }
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...gray);
+      doc.text(headName, PW - M, 38, { align: 'right', maxWidth: 330 });
+      doc.text('Summary', PW - M, 51, { align: 'right' });
+      doc.setFillColor(...red); doc.rect(M, 66, PW - 2 * M, 3, 'F');
+    };
+    summaryHeader();
+    let ty = 96;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...ink);
+    doc.text('Summary of Surveyed Items', M, ty); ty += 22;
+    const cols = [{ h: 'Item Name', w: 176 }, { h: 'Width', w: 72 }, { h: 'Height', w: 72 }, { h: 'Notes', w: PW - 2 * M - 320 }];
+    const pad = 6, lineH = 12.5;
+    const drawHead = () => {
+      doc.setFillColor(...red); doc.rect(M, ty, PW - 2 * M, 22, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(255, 255, 255);
+      let x = M; cols.forEach(c => { doc.text(c.h, x + pad, ty + 15); x += c.w; }); ty += 22;
+    };
+    drawHead();
+    doc.setFontSize(10);
+    items.forEach((it, i) => {
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+      const cells = [(i + 1) + '. ' + it.name, it.width || '—', it.height || '—', it.notes || ''];
+      const wrapped = cells.map((t, k) => doc.splitTextToSize(String(t), cols[k].w - pad * 2));
+      const rh = Math.max(...wrapped.map(w => w.length)) * lineH + pad * 2;
+      if (ty + rh > PH - 64) { footer(); doc.addPage(); summaryHeader(); ty = 90; drawHead(); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); }
+      if (i % 2 === 1) { doc.setFillColor(246, 246, 247); doc.rect(M, ty, PW - 2 * M, rh, 'F'); }
+      let x = M;
+      wrapped.forEach((lines, k) => {
+        doc.setFont('helvetica', k === 0 ? 'bold' : 'normal'); doc.setTextColor(...ink);
+        doc.text(lines, x + pad, ty + pad + 9, { lineHeightFactor: lineH / 10 });
+        x += cols[k].w;
+      });
+      doc.setDrawColor(215); doc.setLineWidth(0.5); doc.line(M, ty + rh, PW - M, ty + rh);
+      ty += rh;
+    });
+    footer();
+
+    // page numbers
+    const n = doc.getNumberOfPages();
+    for (let i = 1; i <= n; i++) {
+      doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...gray);
+      doc.text('Page ' + i + ' of ' + n, PW - M, PH - 20, { align: 'right' });
+    }
+
+    const fname = ((p.client ? p.client + ' - ' : '') + p.name + ' - Site Survey - ' + p.date).replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120) + '.pdf';
+    return { doc, fname };
+  }
+
   async function exportPDF(p, items) {
     if (!items.length) return;
     const b = busy('Building PDF…');
     try {
-      const { jsPDF } = window.jspdf;
-      const doc = new jsPDF({ unit: 'pt', format: 'letter', compress: true });
-      const PW = 612, PH = 792, M = 40;
-      const logo = await logoData();
-      const red = [175, 30, 45], gray = [120, 121, 123], ink = [29, 29, 31];
-
-      const headName = (p.client ? p.client + '  —  ' : '') + p.name;
-      const footer = () => {
-        doc.setDrawColor(...red); doc.setLineWidth(1.5); doc.line(M, PH - 46, PW - M, PH - 46);
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...gray);
-        doc.text(COMPANY_LINE, PW / 2, PH - 32, { align: 'center' });
-      };
-
-      // Cover page
-      if (logo) { const lw = 300, lh = lw * logo.h / logo.w; doc.addImage(logo.url, 'JPEG', (PW - lw) / 2, 70, lw, lh); }
-      let y = 70 + (logo ? 300 * logo.h / logo.w : 0) + 50;
-      doc.setFillColor(...red); doc.rect(M, y, PW - 2 * M, 4, 'F'); y += 44;
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(...red);
-      doc.text('SITE SURVEY', PW / 2, y, { align: 'center' }); y += 34;
-      doc.setFontSize(26); doc.setTextColor(...ink);
-      doc.splitTextToSize(p.client || p.name, PW - 2 * M - 40).forEach(l => { doc.text(l, PW / 2, y, { align: 'center' }); y += 32; });
-      if (p.client) {
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(19); doc.setTextColor(...gray);
-        doc.splitTextToSize(p.name, PW - 2 * M - 40).forEach(l => { doc.text(l, PW / 2, y - 4, { align: 'center' }); y += 24; });
-      }
-      y += 20;
-      const rows = [['Client', p.client || '—'], ['Project', p.name], ['Date', fmtDate(p.date)], ['Address', p.address], ['Surveyed by', p.surveyor], ['Items surveyed', String(items.length)]];
-      rows.forEach(([k, v]) => {
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...gray); doc.text(k.toUpperCase(), 130, y);
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(13); doc.setTextColor(...ink);
-        const lines = doc.splitTextToSize(v, PW - 270 - M); doc.text(lines, 260, y); y += 22 * Math.max(1, lines.length) + 6;
-      });
-      y += 16;
-      doc.setDrawColor(220); doc.setLineWidth(0.75); doc.line(150, y, PW - 150, y); y += 26;
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...red); doc.text('ITEMS', 150, y); y += 20;
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5); doc.setTextColor(...ink);
-      for (let i = 0; i < items.length; i++) {
-        if (y > PH - 80) { footer(); doc.addPage(); y = 70; }
-        doc.text((i + 1) + '.  ' + items[i].name, 150, y, { maxWidth: PW - 300 }); y += 18;
-      }
-      footer();
-
-      // One item per page
-      for (let i = 0; i < items.length; i++) {
-        b.set('Adding item ' + (i + 1) + ' of ' + items.length + '…');
-        const it = items[i];
-        doc.addPage();
-        if (logo) { const lh = 30, lw = lh * logo.w / logo.h; doc.addImage(logo.url, 'JPEG', M, 26, lw, lh); }
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...gray);
-        doc.text(headName, PW - M, 38, { align: 'right', maxWidth: 330 });
-        doc.text('Item ' + (i + 1) + ' of ' + items.length, PW - M, 51, { align: 'right' });
-        doc.setFillColor(...red); doc.rect(M, 66, PW - 2 * M, 3, 'F');
-        let yy = 96;
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...ink);
-        const title = doc.splitTextToSize((i + 1) + '.  ' + it.name, PW - 2 * M);
-        doc.text(title, M, yy); yy += 22 * title.length + 6;
-        if (it.width || it.height) {
-          doc.setFont('helvetica', 'normal'); doc.setFontSize(12); doc.setTextColor(...gray);
-          doc.text('Width: ' + (it.width || '—') + '     Height: ' + (it.height || '—'), M, yy - 4); yy += 14;
-        }
-
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5);
-        const notesLines = it.notes ? doc.splitTextToSize(it.notes, PW - 2 * M) : [];
-        const notesH = notesLines.length ? Math.min(notesLines.length, 14) * 15 + 40 : 0;
-        const maxW = PW - 2 * M, maxH = PH - 70 - yy - notesH - 10;
-        const img = await compositeSized(it, 1800, 0.85);
-        const s = Math.min(maxW / img.w, maxH / img.h);
-        const iw = img.w * s, ih = img.h * s;
-        doc.addImage(img.url, 'JPEG', M + (maxW - iw) / 2, yy, iw, ih);
-        doc.setDrawColor(200); doc.setLineWidth(0.5); doc.rect(M + (maxW - iw) / 2, yy, iw, ih);
-        yy += ih + 26;
-
-        if (notesLines.length) {
-          doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...red); doc.text('NOTES', M, yy); yy += 17;
-          doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5); doc.setTextColor(...ink);
-          for (const line of notesLines) {
-            if (yy > PH - 64) { footer(); doc.addPage(); yy = 70; doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5); doc.setTextColor(...ink); }
-            doc.text(line, M, yy); yy += 15;
-          }
-        }
-        footer();
-      }
-
-      // Summary table
-      b.set('Adding summary…');
-      doc.addPage();
-      const summaryHeader = () => {
-        if (logo) { const lh = 30, lw = lh * logo.w / logo.h; doc.addImage(logo.url, 'JPEG', M, 26, lw, lh); }
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...gray);
-        doc.text(headName, PW - M, 38, { align: 'right', maxWidth: 330 });
-        doc.text('Summary', PW - M, 51, { align: 'right' });
-        doc.setFillColor(...red); doc.rect(M, 66, PW - 2 * M, 3, 'F');
-      };
-      summaryHeader();
-      let ty = 96;
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...ink);
-      doc.text('Summary of Surveyed Items', M, ty); ty += 22;
-      const cols = [{ h: 'Item Name', w: 176 }, { h: 'Width', w: 72 }, { h: 'Height', w: 72 }, { h: 'Notes', w: PW - 2 * M - 320 }];
-      const pad = 6, lineH = 12.5;
-      const drawHead = () => {
-        doc.setFillColor(...red); doc.rect(M, ty, PW - 2 * M, 22, 'F');
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(255, 255, 255);
-        let x = M; cols.forEach(c => { doc.text(c.h, x + pad, ty + 15); x += c.w; }); ty += 22;
-      };
-      drawHead();
-      doc.setFontSize(10);
-      items.forEach((it, i) => {
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
-        const cells = [(i + 1) + '. ' + it.name, it.width || '—', it.height || '—', it.notes || ''];
-        const wrapped = cells.map((t, k) => doc.splitTextToSize(String(t), cols[k].w - pad * 2));
-        const rh = Math.max(...wrapped.map(w => w.length)) * lineH + pad * 2;
-        if (ty + rh > PH - 64) { footer(); doc.addPage(); summaryHeader(); ty = 90; drawHead(); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); }
-        if (i % 2 === 1) { doc.setFillColor(246, 246, 247); doc.rect(M, ty, PW - 2 * M, rh, 'F'); }
-        let x = M;
-        wrapped.forEach((lines, k) => {
-          doc.setFont('helvetica', k === 0 ? 'bold' : 'normal'); doc.setTextColor(...ink);
-          doc.text(lines, x + pad, ty + pad + 9, { lineHeightFactor: lineH / 10 });
-          x += cols[k].w;
-        });
-        doc.setDrawColor(215); doc.setLineWidth(0.5); doc.line(M, ty + rh, PW - M, ty + rh);
-        ty += rh;
-      });
-      footer();
-
-      // page numbers
-      const n = doc.getNumberOfPages();
-      for (let i = 1; i <= n; i++) {
-        doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...gray);
-        doc.text('Page ' + i + ' of ' + n, PW - M, PH - 20, { align: 'right' });
-      }
-
-      const fname = ((p.client ? p.client + ' - ' : '') + p.name + ' - Site Survey - ' + p.date).replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120) + '.pdf';
+      const { doc, fname } = await buildPDF(p, items, (m) => b.set(m));
       b.set('Saving PDF…');
       if (Bridge && Bridge.savePdf) {
         const b64 = doc.output('datauristring').split(',')[1];
@@ -1044,6 +1058,178 @@
     if (!e.filename || e.message === 'Script error.' || new URL(e.filename, location.href).origin !== location.origin) return;
     toast('Error: ' + e.message, 6000);
   });
+
+
+  // ---------- WorkDrive backup (Android app) + restore from file ----------
+  const Backup = (() => {
+    const canZoho = !!(Bridge && Bridge.zohoUpload);
+    const pending = {};
+    let seq = 0, running = false, timer = null;
+    window.onZohoResult = (id, ok, data) => { const p = pending[id]; if (!p) return; delete pending[id]; ok ? p.res(data) : p.rej(new Error(data || 'Upload failed')); };
+    const call = (method, payload) => new Promise((res, rej) => { const id = 'z' + (++seq); pending[id] = { res, rej }; Bridge[method](JSON.stringify(payload), id); });
+    const readJSON = (k, d) => { try { return JSON.parse(ls.get(k) || '') || d; } catch (e) { return d; } };
+    const queue = () => readJSON('backupQueue', {});
+    const info = () => readJSON('backupInfo', {});
+    const saveQ = (q) => ls.set('backupQueue', JSON.stringify(q));
+    const saveI = (i) => ls.set('backupInfo', JSON.stringify(i));
+    function status() { if (!canZoho) return { configured: false }; try { return JSON.parse(Bridge.zohoStatus()); } catch (e) { return { configured: false }; } }
+    const ready = () => canZoho && status().configured;
+
+    function markDirty(pid) { if (!canZoho) return; const q = queue(); q[pid] = Date.now(); saveQ(q); schedule(5000); }
+    function forget(pid) { const q = queue(); delete q[pid]; saveQ(q); const i = info(); delete i[pid]; saveI(i); }
+    function schedule(ms) { if (!canZoho) return; clearTimeout(timer); timer = setTimeout(run, ms); }
+
+    function b64FromString(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      return btoa(bin);
+    }
+    const clean = (t) => String(t || '').replace(/[\\/:*?"<>|]+/g, '-').trim() || 'Untitled';
+
+    async function backupProject(p) {
+      const items = await Store.items(p.id);
+      const data = { format: 'sar-bm-site-survey', version: 1, exportedAt: new Date().toISOString(), project: p,
+        items: items.map(i => { const c = Object.assign({}, i); delete c.thumb; return c; }) };
+      const base = clean((p.client ? p.client + ' - ' : '') + p.name);
+      const files = [{ name: base + ' - survey data.json', mime: 'application/json', b64: b64FromString(JSON.stringify(data)) }];
+      if (items.length) {
+        const { doc } = await buildPDF(p, items);
+        files.push({ name: base + ' - Site Survey.pdf', mime: 'application/pdf', b64: doc.output('datauristring').split(',')[1] });
+      }
+      await call('zohoUpload', { path: [p.client || 'No client', p.name], files });
+    }
+
+    async function run() {
+      if (running || !ready()) return;
+      if (view.name === 'item' || modal.open.length) { schedule(20000); return; }
+      if (navigator.onLine === false) return;
+      const q = queue(); const ids = Object.keys(q); if (!ids.length) return;
+      running = true;
+      try {
+        for (const pid of ids) {
+          if (view.name === 'item') { schedule(20000); break; }
+          const stamp = q[pid];
+          const p = await Store.getProject(pid);
+          const inf = info();
+          if (!p) { forget(pid); continue; }
+          inf[pid] = Object.assign({}, inf[pid], { trying: Date.now() }); saveI(inf);
+          refresh(pid);
+          try {
+            await backupProject(p);
+            const q2 = queue(); if (q2[pid] === stamp) { delete q2[pid]; saveQ(q2); }
+            const i2 = info(); i2[pid] = { at: Date.now() }; saveI(i2);
+          } catch (e) {
+            const i2 = info(); i2[pid] = Object.assign({}, i2[pid], { error: e.message, trying: 0 }); saveI(i2);
+          }
+          refresh(pid);
+        }
+      } finally { running = false; }
+    }
+    function refresh(pid) { if (view.name === 'project' && view.id === pid) showStatus(pid); }
+
+    function showStatus(pid) {
+      const el = $('#bkStatus'); if (!el) return;
+      if (!ready()) { el.innerHTML = ''; return; }
+      const q = queue(), i = info()[pid] || {};
+      const t = (ms) => new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      if (q[pid] && i.error) { el.className = 'bk-status bad'; el.textContent = '⚠ Backup will retry: ' + i.error; return; }
+      if (q[pid]) { el.className = 'bk-status wait'; el.textContent = running ? '☁ Backing up to WorkDrive…' : '☁ Waiting to back up to WorkDrive' + (navigator.onLine === false ? ' (no signal)' : ''); return; }
+      if (i.at) { el.className = 'bk-status ok'; el.textContent = '✓ Backed up to WorkDrive ' + t(i.at); return; }
+      el.className = 'bk-status'; el.textContent = '';
+    }
+
+    function queueAll(projects) { const q = queue(); const now = Date.now(); projects.forEach(p => { q[p.id] = now; }); saveQ(q); schedule(500); }
+
+    if (canZoho) {
+      window.addEventListener('online', () => schedule(2000));
+      setInterval(() => run(), 5 * 60 * 1000);
+      schedule(4000);
+    }
+    return { canZoho, ready, status, call, markDirty, forget, schedule, run, showStatus, queueAll, queue, info };
+  })();
+
+  async function renderBackup() {
+    setTop('Backup & Restore', true);
+    const st = Backup.status();
+    const regions = [['com', 'zoho.com (United States)'], ['eu', 'zoho.eu (Europe)'], ['in', 'zoho.in (India)'], ['com.au', 'zoho.com.au (Australia)'], ['jp', 'zoho.jp (Japan)']];
+    let h = '<div class="form">';
+    if (Backup.canZoho && st.configured) {
+      const projects = await Store.allProjects();
+      const q = Backup.queue();
+      const waiting = projects.filter(p => q[p.id]).length;
+      h += '<div class="card"><h1>☁ WorkDrive Backup</h1>' +
+        '<p class="sub">Connected. Surveys back up automatically to <b>' + esc(st.folderName || st.folderId) + '</b> › Client › Project whenever there is signal.</p>' +
+        '<p><b>' + projects.length + '</b> survey(s) on this tablet · <b>' + waiting + '</b> waiting to back up</p>' +
+        '<div class="row"><button class="btn btn-primary" id="bkAll">Back up all surveys now</button><button class="btn btn-danger" id="bkOff">Disconnect</button></div></div>';
+    } else if (Backup.canZoho) {
+      h += '<div class="card"><h1>☁ Connect Zoho WorkDrive</h1>' +
+        '<p class="sub">One-time setup. After this, every survey backs up automatically.</p>' +
+        '<ol class="steps">' +
+        '<li>On a computer or this tablet, open <a href="https://api-console.zoho.com" target="_blank">api-console.zoho.com</a> and sign in.</li>' +
+        '<li>Tap <b>Add Client</b> › <b>Self Client</b> › <b>Create</b>.</li>' +
+        '<li>Open the <b>Client Secret</b> tab. Copy the <b>Client ID</b> and <b>Client Secret</b> into the boxes below.</li>' +
+        '<li>Open the <b>Generate Code</b> tab. For <b>Scope</b> paste:<br><code class="scope">WorkDrive.files.ALL,WorkDrive.teamfolders.READ</code><br>Time duration: <b>10 minutes</b>. Description: <b>Site Survey</b>. Tap <b>Create</b>, pick your WorkDrive account if asked, then copy the code into the <b>Code</b> box.</li>' +
+        '<li>In WorkDrive, open the folder backups should go in and copy its web address into <b>WorkDrive folder link</b>.</li>' +
+        '<li>Tap <b>Connect</b> within 10 minutes of making the code.</li></ol>' +
+        '<label class="field">Client ID<input type="text" id="zId" autocomplete="off"></label>' +
+        '<label class="field">Client Secret<input type="text" id="zSecret" autocomplete="off"></label>' +
+        '<label class="field">Code<input type="text" id="zCode" autocomplete="off"></label>' +
+        '<label class="field">WorkDrive folder link<input type="text" id="zFolder" autocomplete="off" placeholder="https://workdrive.zoho.com/…/folders/…"></label>' +
+        '<label class="field">Zoho region<select id="zRegion">' + regions.map(r => '<option value="' + r[0] + '">' + r[1] + '</option>').join('') + '</select></label>' +
+        '<div class="err" id="zErr"></div><button class="btn btn-primary btn-block" id="zConnect">Connect</button></div>';
+    }
+    h += '<div class="card"><h2>Restore from a backup file</h2>' +
+      '<p class="sub">Brings back a survey from a <b>survey data.json</b> file' + (Backup.canZoho ? ' saved in WorkDrive. Download it from WorkDrive to this tablet first.' : '.') + ' A survey that is already here gets replaced by the backup copy.</p>' +
+      '<button class="btn btn-secondary" id="restoreBtn">Choose backup file…</button>' +
+      '<input type="file" id="restoreInput" accept=".json,application/json" class="hidden"></div></div>';
+    app.innerHTML = h;
+
+    const q = (sel) => app.querySelector(sel);
+    if (q('#bkAll')) q('#bkAll').onclick = async () => { Backup.queueAll(await Store.allProjects()); toast('Backing up all surveys…'); setTimeout(() => view.name === 'backup' && renderBackup(), 1500); };
+    if (q('#bkOff')) q('#bkOff').onclick = async () => {
+      if (await confirmBox('Disconnect WorkDrive?', 'Automatic backups will stop. Files already in WorkDrive stay there.', 'Disconnect', 'Cancel', true)) { Bridge.zohoDisconnect(); renderBackup(); }
+    };
+    if (q('#zConnect')) q('#zConnect').onclick = async () => {
+      const link = q('#zFolder').value.trim();
+      const folderId = folderIdFromLink(link);
+      const args = { clientId: q('#zId').value.trim(), clientSecret: q('#zSecret').value.trim(), code: q('#zCode').value.trim(), region: q('#zRegion').value, folderId };
+      const miss = [['clientId', 'Client ID'], ['clientSecret', 'Client Secret'], ['code', 'Code'], ['folderId', 'WorkDrive folder link']].filter(([k]) => !args[k]).map(x => x[1]);
+      if (miss.length) { q('#zErr').textContent = 'Please fill in: ' + miss.join(', '); return; }
+      const b = busy('Connecting to WorkDrive…');
+      try {
+        await Backup.call('zohoConnect', args);
+        b.close();
+        await infoBox('Connected', 'WorkDrive backup is on. Your existing surveys will back up now.');
+        Backup.queueAll(await Store.allProjects());
+        renderBackup();
+      } catch (e) { b.close(); q('#zErr').textContent = e.message; }
+    };
+    q('#restoreBtn').onclick = () => q('#restoreInput').click();
+    q('#restoreInput').onchange = async (e) => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      try {
+        const data = JSON.parse(await f.text());
+        if (data.format !== 'sar-bm-site-survey' || !data.project || !Array.isArray(data.items)) throw new Error('That file is not a Site Survey backup.');
+        const p = data.project;
+        if (!(await confirmBox('Restore survey?', 'Restore "' + (p.client ? p.client + ' — ' : '') + p.name + '" with ' + data.items.length + ' item(s)?', 'Restore', 'Cancel'))) return;
+        const b = busy('Restoring…');
+        await Store.putProject(p);
+        for (const it of data.items) { if (!it.thumb) it.thumb = await composite(it, 640, 0.8); await Store.putItem(it); }
+        b.close();
+        toast('Survey restored');
+        go({ name: 'project', id: p.id });
+      } catch (err) { infoBox('Could not restore', err.message); }
+    };
+  }
+  function folderIdFromLink(link) {
+    if (!link) return '';
+    const m = link.match(/\/folders\/([A-Za-z0-9]+)/);
+    if (m && m[1] !== 'files') return m[1];
+    const ws = link.match(/\/ws\/([A-Za-z0-9]+)/);
+    if (ws) return ws[1];
+    return /^[A-Za-z0-9]{20,}$/.test(link) ? link : '';
+  }
 
   // test hook
   window.__survey = { Store, go, get ed() { return ed; } };
