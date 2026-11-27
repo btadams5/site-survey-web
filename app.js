@@ -283,7 +283,7 @@
     if (wasEditing) Backup.schedule(3000);
     if (v.name === 'home') return renderHome();
     if (v.name === 'projectForm') return renderProjectForm(v.id);
-    if (v.name === 'project') return renderProject(v.id);
+    if (v.name === 'project') return renderProject(v.id, v.askPhotos);
     if (v.name === 'item') return renderItem(v.projectId, v.itemId);
     if (v.name === 'backup') return renderBackup();
   }
@@ -385,7 +385,7 @@
   }
 
   // ---------- PROJECT PAGE ----------
-  async function renderProject(id) {
+  async function renderProject(id, askPhotos) {
     const p = await Store.getProject(id);
     if (!p) return go({ name: 'home' });
     const items = await Store.items(id);
@@ -400,17 +400,96 @@
       (items.length ? '<div class="list">' + items.map((it, i) =>
         '<div class="card item-card" data-id="' + it.id + '"><img src="' + (it.thumb || it.photo) + '" alt=""><div class="body"><div class="num">ITEM ' + (i + 1) + '</div><div class="name">' + esc(it.name) + '</div><div class="notes">' + esc(it.notes || '') + '</div></div></div>').join('') + '</div>'
         : '<div class="card empty"><h2>No items yet</h2><p>Tap <b>New Item</b> to photograph and measure the first item.</p></div>') +
+      projectPhotosHTML(p) +
       '<div style="margin-top:30px;text-align:center"><button class="btn btn-ghost" id="delP">Delete this survey</button></div>';
     Backup.showStatus(id);
+    wireProjectPhotos(p);
     $('#editP').onclick = () => go({ name: 'projectForm', id });
     $('#newItem').onclick = () => go({ name: 'item', projectId: id });
-    $('#pdfP').onclick = () => exportPDF(p, items);
+    $('#pdfP').onclick = async () => {
+      if (!(p.extraPhotos || []).length) {
+        const ans = await modal({ title: 'Add project photos?', body: '<p>This survey has no project photos yet. They appear under the table on the summary page, with your description for each.</p>',
+          buttons: [{ label: 'Skip', value: 'skip' }, { label: '📷 Add Project Photos', cls: 'btn-primary', value: 'add' }] });
+        if (ans === 'add') return addProjectPhotos(p.id);
+        if (ans !== 'skip') return;
+      }
+      exportPDF(p, items);
+    };
+    if (askPhotos && items.length) {
+      setTimeout(async () => {
+        const n = (p.extraPhotos || []).length;
+        const ans = await modal({ title: 'Project photos', body: '<p>' + (n ? 'Done adding items? You can add more photos of the full project, with a description for each.' : 'Done adding items? Now take photos of the full project and add a description for each.') + '</p>',
+          buttons: [{ label: n ? 'No, thanks' : 'Later', value: null }, { label: '📷 Add Project Photos', cls: 'btn-primary', value: 'add' }] });
+        if (ans === 'add') addProjectPhotos(p.id);
+      }, 250);
+    }
     $('#delP').onclick = async () => {
       if (await confirmBox('Delete survey?', 'This permanently deletes "' + p.name + '" and all ' + items.length + ' item(s). This cannot be undone.', 'Delete', 'Cancel', true)) {
         await Store.deleteProject(id); Backup.forget(id); toast('Survey deleted'); go({ name: 'home' });
       }
     };
     app.querySelectorAll('.item-card').forEach(c => c.onclick = () => go({ name: 'item', projectId: id, itemId: c.dataset.id }));
+  }
+
+  // ---------- PROJECT PHOTOS (extra photos of the whole project) ----------
+  function projectPhotosHTML(p) {
+    const ex = p.extraPhotos || [];
+    return '<div class="pp-head"><h2>Project Photos (' + ex.length + ')</h2><button class="btn btn-secondary" id="addPP">📷 Add Project Photos</button></div>' +
+      (ex.length ? '<div class="list pp-grid">' + ex.map((x, i) =>
+        '<div class="card item-card pp" data-i="' + i + '"><img src="' + (x.thumb || x.photo) + '" alt=""><div class="body"><div class="num">PHOTO ' + (i + 1) + '</div><div class="notes">' + (x.note ? esc(x.note) : '<i>No description</i>') + '</div></div></div>').join('') + '</div>'
+        : '<div class="card empty"><p>Photos of the full project, each with a description. They print under the table on the summary page.</p></div>');
+  }
+  function wireProjectPhotos(p) {
+    const add = $('#addPP'); if (add) add.onclick = () => addProjectPhotos(p.id);
+    app.querySelectorAll('.pp').forEach(c => c.onclick = () => editProjectPhoto(p.id, +c.dataset.i));
+  }
+  function pickPhoto() {
+    return new Promise((res) => {
+      const input = $('#photoInput'); input.value = '';
+      input.onchange = async () => {
+        const f = input.files && input.files[0]; if (!f) return res(null);
+        const b = busy('Loading photo…');
+        try { const photo = await shrinkPhoto(f); const thumb = await composite({ photo, marks: [] }, 900, 0.8); b.close(); res({ photo, thumb }); }
+        catch (e) { b.close(); infoBox('Photo problem', 'That photo could not be loaded. Please try again.'); res(null); }
+      };
+      input.click();
+    });
+  }
+  function describePhoto(src, note, extraBtn) {
+    const buttons = [];
+    if (extraBtn) buttons.push(extraBtn);
+    buttons.push({ label: 'Cancel', value: null });
+    buttons.push({ label: 'Save', cls: 'btn-primary', value: (el) => ({ note: $('#ppNote', el).value.trim() }) });
+    return modal({
+      title: 'Describe this photo',
+      body: '<img class="pp-preview" src="' + src + '" alt=""><div class="input-mic"><textarea id="ppNote" rows="3" placeholder="e.g. North elevation from parking lot — main entrance and existing wall sign">' + esc(note || '') + '</textarea>' + micHTML('ppNote') + '</div>',
+      buttons, onOpen: (el) => { wireMics(el); setTimeout(() => $('#ppNote', el).focus(), 80); }
+    });
+  }
+  async function addProjectPhotos(pid) {
+    while (true) {
+      const shot = await pickPhoto();
+      if (!shot) break;
+      const d = await describePhoto(shot.thumb, '');
+      if (!d) break;
+      const p = await Store.getProject(pid);
+      p.extraPhotos = (p.extraPhotos || []).concat([{ id: uid(), photo: shot.photo, thumb: shot.thumb, note: d.note, created: Date.now() }]);
+      await Store.putProject(p); Backup.markDirty(pid);
+      if (view.name === 'project' && view.id === pid) await renderProject(pid);
+      const again = await modal({ title: 'Photo saved', body: '<p>Add another project photo?</p>',
+        buttons: [{ label: 'Done', value: false }, { label: '📷 Take Another', cls: 'btn-primary', value: true }] });
+      if (!again) break;
+    }
+  }
+  async function editProjectPhoto(pid, i) {
+    const p = await Store.getProject(pid); const x = (p.extraPhotos || [])[i]; if (!x) return;
+    const d = await describePhoto(x.thumb || x.photo, x.note, { label: 'Delete', cls: 'btn-danger', value: 'delete' });
+    if (d === 'delete') {
+      if (!(await confirmBox('Delete photo?', 'Remove this project photo? This cannot be undone.', 'Delete', 'Cancel', true))) return;
+      p.extraPhotos.splice(i, 1);
+    } else if (d && typeof d === 'object') { x.note = d.note; }
+    else return;
+    await Store.putProject(p); Backup.markDirty(pid); renderProject(pid);
   }
 
   // ---------- ITEM EDITOR ----------
@@ -859,7 +938,7 @@
     toast('Saved "' + it.name + '"');
     const pid = it.projectId;
     if (next) go({ name: 'item', projectId: pid });
-    else go({ name: 'project', id: pid });
+    else go({ name: 'project', id: pid, askPhotos: true });
   }
 
   // Render photo + marks into a JPEG data URL, longest side = maxSide
@@ -1033,6 +1112,40 @@
       doc.setDrawColor(215); doc.setLineWidth(0.5); doc.line(M, ty + rh, PW - M, ty + rh);
       ty += rh;
     });
+
+    // Project photos: two per row, each with its description
+    const extras = (p.extraPhotos || []).filter(x => x && x.photo);
+    if (extras.length) {
+      const gap = 16, cw = (PW - 2 * M - gap) / 2, boxH = 175;
+      const capH = (lines) => lines.length ? lines.length * 12 + 8 : 0;
+      const newPage = () => { footer(); doc.addPage(); summaryHeader(); ty = 90; };
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+      const firstRowH = boxH + 14 + Math.max(...extras.slice(0, 2).map((x, k) => capH(doc.splitTextToSize((k + 1) + '. ' + (x.note || ''), cw - 4).slice(0, 8))));
+      if (ty + 36 + firstRowH > PH - 64) newPage(); else ty += 24;   // keep the heading with the first row
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(...ink);
+      doc.text('Project Photos', M, ty); ty += 12;
+      const dims = await Promise.all(extras.map(x => new Promise(res => { const im = new Image(); im.onload = () => res({ w: im.naturalWidth, h: im.naturalHeight }); im.onerror = () => res(null); im.src = x.photo; })));
+      for (let i = 0; i < extras.length; i += 2) {
+        progress('Adding project photos…');
+        const row = [0, 1].map(k => i + k).filter(k => k < extras.length);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+        const caps = row.map(k => doc.splitTextToSize((k + 1) + '. ' + (extras[k].note || ''), cw - 4).slice(0, 8));
+        const rowH = boxH + Math.max(...caps.map(capH)) + 14;
+        if (ty + rowH > PH - 64) newPage();
+        row.forEach((k, c) => {
+          const x0 = M + c * (cw + gap), d = dims[k];
+          doc.setFillColor(242, 242, 243); doc.rect(x0, ty, cw, boxH, 'F');
+          if (d) {
+            const s2 = Math.min(cw / d.w, boxH / d.h), w = d.w * s2, h = d.h * s2;
+            doc.addImage(extras[k].photo, 'JPEG', x0 + (cw - w) / 2, ty + (boxH - h) / 2, w, h);
+          }
+          doc.setDrawColor(200); doc.setLineWidth(0.5); doc.rect(x0, ty, cw, boxH);
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...ink);
+          doc.text(caps[c], x0 + 2, ty + boxH + 14, { lineHeightFactor: 1.2 });
+        });
+        ty += rowH;
+      }
+    }
     footer();
 
     // page numbers
