@@ -797,7 +797,11 @@
       const a = b.dataset.act;
       if (a === 'set') { mk.set = true; ed.selected = -1; }
       else if (a === 'adjust') { mk.set = false; }
-      else if (a === 'del') { ed.item.marks.splice(ed.selected, 1); ed.selected = -1; }
+      else if (a === 'del') {
+        const what = mk.type === 'text' ? 'label "' + mk.text + '"' : 'measurement line';
+        if (!(await confirmBox('Delete ' + (mk.type === 'text' ? 'label' : 'line') + '?', 'Delete this ' + what + ' from the photo?', 'Delete', 'Cancel', true))) return;
+        ed.item.marks.splice(ed.selected, 1); ed.selected = -1;
+      }
       else if (a === 'done') { ed.selected = -1; }
       else if (a === 'bigger') { mk.size = Math.min(3, (mk.size || 1) * 1.25); }
       else if (a === 'smaller') { mk.size = Math.max(0.4, (mk.size || 1) / 1.25); }
