@@ -312,7 +312,7 @@
       '<div><h1>Site Surveys</h1><p class="sub" style="margin:0">Start a new survey or open a saved one.</p></div>' +
       '<div class="row"><button class="btn btn-secondary" id="backupBtn">☁ Backup</button><button class="btn btn-primary" id="newProj">＋ New Survey</button></div></div>' +
       (projects.length ? '<div class="list">' + projects.map(p =>
-        '<div class="card proj" data-id="' + p.id + '"><h3>' + esc(p.name) + '</h3><div class="meta">' + (p.client ? esc(p.client) + '<br>' : '') +
+        '<div class="card proj" data-id="' + p.id + '">' + (p.thumb ? '<img class="proj-card-img" src="' + p.thumb + '" alt="">' : '') + '<h3>' + esc(p.name) + '</h3><div class="meta">' + (p.client ? esc(p.client) + '<br>' : '') +
         esc(fmtDate(p.date)) + '<br>' + esc(p.address) + '<br>Surveyed by ' + esc(p.surveyor) + '<br><b>' + counts[p.id] + ' item' + (counts[p.id] === 1 ? '' : 's') + '</b></div></div>').join('') + '</div>'
         : '<div class="card empty"><h2>No surveys yet</h2><p>Tap <b>New Survey</b> to get started.</p></div>');
     app.insertAdjacentHTML('beforeend', '<div id="storeInfo" style="text-align:center;color:#888;font-size:13px;margin-top:28px"></div>');
@@ -331,19 +331,45 @@
   async function renderProjectForm(id) {
     const p = id ? await Store.getProject(id) : { client: '', name: '', date: todayISO(), address: '', surveyor: ls.get('lastSurveyor') || '' };
     setTop(id ? 'Edit Survey Info' : 'New Survey', true);
+    let photo = p.photo || null, thumb = p.thumb || null;
     app.innerHTML = '<div class="form"><div class="card">' +
       '<h1>' + (id ? 'Edit Survey Info' : 'New Site Survey') + '</h1><p class="sub">All fields are required.</p>' +
+      '<h2 class="step">Step 1 · The project</h2>' +
+      '<label class="field">Photo of the entire building <span class="req">*</span></label>' +
+      '<div class="proj-photo" id="pPhoto"></div>' +
       field('fClient', 'Client name', p.client || '', 'text', 'e.g. Acme Property Management') +
       field('fName', 'Project name', p.name, 'text', 'e.g. Hillsboro Village Apartments') +
+      '<h2 class="step">Step 2 · Details</h2>' +
       field('fDate', 'Date', p.date, 'date') +
       field('fAddr', 'Project address', p.address, 'text', 'Street, city, state') +
       field('fWho', 'Your name (surveyor)', p.surveyor, 'text') +
       '<div class="err" id="fErr"></div>' +
       '<button class="btn btn-primary btn-block" id="fSave">' + (id ? 'Save Changes' : 'Create Survey') + '</button></div></div>';
     wireMics(app);
+    const drawPhoto = () => {
+      $('#pPhoto').innerHTML = photo
+        ? '<img src="' + (thumb || photo) + '" alt="Building photo"><button type="button" class="btn btn-secondary" id="pRetake">↻ Retake photo</button>'
+        : '<button type="button" class="photo-cta" id="pTake"><span>📷</span>Take a photo of the entire building</button>';
+      const btn = $('#pTake') || $('#pRetake');
+      btn.onclick = () => {
+        const input = $('#photoInput'); input.value = '';
+        input.onchange = async () => {
+          const f = input.files && input.files[0]; if (!f) return;
+          const b = busy('Loading photo…');
+          try {
+            photo = await shrinkPhoto(f);
+            thumb = await composite({ photo, marks: [] }, 900, 0.8);
+          } catch (e) { b.close(); infoBox('Photo problem', 'That photo could not be loaded. Please try again.'); return; }
+          b.close(); drawPhoto(); $('#fErr').textContent = '';
+        };
+        input.click();
+      };
+    };
+    drawPhoto();
     $('#fSave').onclick = async () => {
       const v = { client: $('#fClient').value.trim(), name: $('#fName').value.trim(), date: $('#fDate').value, address: $('#fAddr').value.trim(), surveyor: $('#fWho').value.trim() };
-      const missing = [['client', 'Client name'], ['name', 'Project name'], ['date', 'Date'], ['address', 'Project address'], ['surveyor', 'Your name']].filter(([k]) => !v[k]).map(x => x[1]);
+      v.photo = photo; v.thumb = thumb;
+      const missing = [['photo', 'Building photo'], ['client', 'Client name'], ['name', 'Project name'], ['date', 'Date'], ['address', 'Project address'], ['surveyor', 'Your name']].filter(([k]) => !v[k]).map(x => x[1]);
       if (missing.length) { $('#fErr').textContent = 'Please fill in: ' + missing.join(', '); return; }
       const proj = Object.assign({}, p, v, { id: p.id || uid(), created: p.created || Date.now() });
       try { await Store.putProject(proj); }
@@ -365,7 +391,7 @@
     const items = await Store.items(id);
     setTop(p.name, true);
     app.innerHTML =
-      '<div class="card proj-head"><div><h1>' + esc(p.name) + '</h1><div class="meta">' + (p.client ? '<b>Client:</b> ' + esc(p.client) + '<br>' : '') + esc(fmtDate(p.date)) + '<br>' + esc(p.address) + '<br>Surveyed by ' + esc(p.surveyor) + '</div></div>' +
+      '<div class="card proj-head">' + (p.thumb || p.photo ? '<img class="proj-thumb" src="' + (p.thumb || p.photo) + '" alt="">' : '') + '<div class="proj-info"><h1>' + esc(p.name) + '</h1><div class="meta">' + (p.client ? '<b>Client:</b> ' + esc(p.client) + '<br>' : '') + esc(fmtDate(p.date)) + '<br>' + esc(p.address) + '<br>Surveyed by ' + esc(p.surveyor) + '</div></div>' +
       '<div class="row"><button class="btn btn-secondary" id="editP">Edit Info</button>' +
       '<button class="btn btn-secondary" id="pdfP"' + (items.length ? '' : ' disabled') + '>⤓ Save as PDF</button>' +
       '<button class="btn btn-primary" id="newItem">＋ New Item</button></div></div>' +
@@ -971,7 +997,17 @@
     summaryHeader();
     let ty = 96;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...ink);
-    doc.text('Summary of Surveyed Items', M, ty); ty += 22;
+    doc.text('Summary of Surveyed Items', M, ty); ty += 16;
+    if (p.photo) {
+      const ph = await new Promise((res) => { const im = new Image(); im.onload = () => res({ w: im.naturalWidth, h: im.naturalHeight }); im.onerror = () => res(null); im.src = p.photo; });
+      if (ph) {
+        const maxW = PW - 2 * M, maxH = 250, k = Math.min(maxW / ph.w, maxH / ph.h);
+        const w = ph.w * k, h = ph.h * k, x = M + (maxW - w) / 2;
+        doc.addImage(p.photo, 'JPEG', x, ty, w, h);
+        doc.setDrawColor(200); doc.setLineWidth(0.5); doc.rect(x, ty, w, h);
+        ty += h + 18;
+      }
+    } else { ty += 6; }
     const cols = [{ h: 'Item Name', w: 176 }, { h: 'Width', w: 72 }, { h: 'Height', w: 72 }, { h: 'Notes', w: PW - 2 * M - 320 }];
     const pad = 6, lineH = 12.5;
     const drawHead = () => {
