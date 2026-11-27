@@ -271,10 +271,26 @@
   let view = { name: 'home' };
   let leaveGuard = null;   // async fn returning true if OK to leave
   const backBtn = $('#backBtn');
-  function setTop(title, showBack) {
-    $('#topTitle').textContent = title || 'Site Survey';
+  function setTop(title, showBack, menu) {
+    const t = $('#topTitle');
+    closeTopMenu();
+    if (menu) {
+      t.innerHTML = '<button class="top-menu-btn" id="topMenuBtn" aria-haspopup="true">' + esc(title || 'Site Survey') + ' <span class="caret">▾</span></button>';
+      $('#topMenuBtn').onclick = (e) => { e.stopPropagation(); toggleTopMenu(); };
+    } else t.textContent = title || 'Site Survey';
     backBtn.classList.toggle('hidden', !showBack);
   }
+  function closeTopMenu() { const m = $('#topMenu'); if (m) m.remove(); }
+  function toggleTopMenu() {
+    if ($('#topMenu')) return closeTopMenu();
+    const m = document.createElement('div');
+    m.id = 'topMenu'; m.className = 'top-menu';
+    m.innerHTML = '<button data-go="home"' + (view.name === 'home' ? ' class="current"' : '') + '>📋 Site Surveys</button>' +
+      '<button data-go="help"' + (view.name === 'help' ? ' class="current"' : '') + '>❓ Instructions</button>';
+    document.body.appendChild(m);
+    m.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { closeTopMenu(); if (view.name !== b.dataset.go) go({ name: b.dataset.go }); });
+  }
+  document.addEventListener('click', (e) => { if (!e.target.closest('#topMenu') && !e.target.closest('#topMenuBtn')) closeTopMenu(); });
   async function go(v) {
     if (leaveGuard) { const ok = await leaveGuard(); if (!ok) return; }
     leaveGuard = null; teardownEditor();
@@ -287,6 +303,7 @@
     if (v.name === 'item') return renderItem(v.projectId, v.itemId, v.kind, v.parentId);
     if (v.name === 'parent') return renderParent(v.projectId, v.itemId);
     if (v.name === 'backup') return renderBackup();
+    if (v.name === 'help') return renderHelp();
   }
   function parentOf(v) {
     if (v.name === 'item' || v.name === 'parent') return { name: 'project', id: v.projectId };
@@ -304,7 +321,7 @@
 
   // ---------- HOME ----------
   async function renderHome() {
-    setTop('Site Survey', false);
+    setTop('Site Survey', false, true);
     const projects = (await Store.allProjects()).sort((a, b) => b.created - a.created);
     const counts = {};
     for (const p of projects) counts[p.id] = (await Store.items(p.id)).length;
@@ -326,6 +343,67 @@
     $('#newProj').onclick = () => go({ name: 'projectForm' });
     $('#backupBtn').onclick = () => go({ name: 'backup' });
     app.querySelectorAll('.proj').forEach(c => c.onclick = () => go({ name: 'project', id: c.dataset.id }));
+  }
+
+  // ---------- INSTRUCTIONS ----------
+  function renderHelp() {
+    setTop('Instructions', true, true);
+    const tablet = !!(Bridge && Bridge.savePdf);
+    const sec = (id, title, body) => '<section class="help-sec" id="' + id + '"><h2>' + title + '</h2>' + body + '</section>';
+    const steps = (arr) => '<ol>' + arr.map(x => '<li>' + x + '</li>').join('') + '</ol>';
+    const list = (arr) => '<ul>' + arr.map(x => '<li>' + x + '</li>').join('') + '</ul>';
+    const topics = [['h-start', 'Start a survey'], ['h-items', 'Add items'], ['h-mark', 'Measure on the photo'], ['h-finish', 'Finish an item'], ['h-photos', 'Project photos'], ['h-pdf', 'Make the PDF report'], ['h-save', 'Saving & backup'], ['h-tips', 'Tips']];
+    app.innerHTML = '<div class="form help"><div class="card">' +
+      '<h1>How to use SAR BM: Site Survey</h1><p class="sub">A quick guide for surveyors. Tap a topic to jump to it.</p>' +
+      '<div class="help-toc">' + topics.map(t => '<button data-jump="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' +
+      sec('h-start', '1 · Start a survey', steps([
+        'On the main screen tap <b>＋ New Survey</b>.',
+        '<b>Step 1 — The project:</b> take a photo of the <b>entire building</b>, then enter the <b>Client name</b> and <b>Project name</b>. All three are required.',
+        '<b>Step 2 — Details:</b> check the date, enter the project address and your name, then tap <b>Create Survey</b>.',
+        'To change any of this later, open the survey and tap <b>Edit Info</b>.'])) +
+      sec('h-items', '2 · Add items', '<p>Inside a survey, tap <b>＋ New Item</b> and pick the kind of item:</p>' + list([
+        '<b>📏 Single Item</b> — one thing with one width and height (a wall sign, a monument face).',
+        '<b>🔲 Multiple Items</b> — one photo that shows several things to measure (a bank of 4 windows). Each one gets a letter: A, B, C…',
+        '<b>📁 Parent Item</b> — a group with its own photo, name and description (e.g. "East side storefront"). After saving it, add Single or Multiple items under it with <b>＋ Add Item</b> on the group.']) +
+        '<p>Items you add with <b>＋ New Item</b> on the survey page are not part of any group, so a survey can mix groups and standalone items.</p>' +
+        '<p><b>Single Item:</b> take the photo, name the item, then add measurement marks.</p>' +
+        '<p><b>Multiple Items:</b> take one photo and name it, tap <b>📍 Select Item in Photo</b>, then tap the area you are about to measure. A lettered marker appears there. Draw that item’s lines, tap <b>Done Marking</b>, fill in its size and notes, then tap <b>📍 Select Next Item in Photo</b> for the next one. Tap a letter on the photo (or its chip on the right) to go back to an item.</p>') +
+      sec('h-mark', '3 · Measure on the photo', list([
+        '<b>📏 Draw Line:</b> drag across the photo (or tap for a starter line). Drag the small rings at each end to line them up with the edges, then tap <b>✓ Set Line</b> — end caps are added to box out the measurement.',
+        'Tap a set line to <b>Adjust</b> or <b>Delete</b> it.',
+        '<b>🔤 Text:</b> tap where the label goes and type the measurement, e.g. <b>96" W</b> or <b>60" H</b>. Drag a label to move it; tap it to edit, resize (A+ / A−) or delete.',
+        'Pick a color for single items with the color dots. In a Multiple Items photo each lettered item has its own color automatically.',
+        'Labels ending in <b>W</b> or <b>H</b> fill in the <b>Width</b> and <b>Height</b> boxes for you — check them before saving.'])) +
+      sec('h-finish', '4 · Notes and finishing an item', list([
+        'After <b>Done Marking → Notes</b>, enter the <b>Width</b> and <b>Height</b> (these go in the summary table) and any notes — materials, mounting, access, power, anything unusual.',
+        tablet ? 'Tap 🎤 next to a box to speak instead of typing.' : 'To speak instead of typing, use the microphone key on the keyboard.',
+        '<b>Save and Create Next Item</b> saves and starts another item (inside the same group if you are in one).',
+        '<b>Finish</b> saves and returns to the survey page.',
+        'Leaving with the ← arrow before saving asks whether to discard the item.'])) +
+      sec('h-photos', '5 · Project photos', list([
+        'When you tap <b>Finish</b>, the app asks for <b>project photos</b> — extra photos of the whole site. Add a description for each one.',
+        'You can also add them any time with <b>📷 Add Project Photos</b> on the survey page. Tap a photo to edit its description or delete it.',
+        'In the PDF they appear under the summary table, two per row with their descriptions.'])) +
+      sec('h-pdf', '6 · Make the PDF report', list([
+        'On the survey page tap <b>⤓ Save as PDF</b>.',
+        'The report has a cover page (client, project, date, address, surveyor, item list), one page per item (multiple-item photos include a small table of each lettered item), and a summary page with the building photo, the size table and the project photos.',
+        tablet ? 'The PDF is saved to <b>Downloads › Site Surveys</b> on the tablet, and you can tap <b>Share / Email</b> or <b>Open</b> right away.'
+               : 'Tap <b>Save or Send</b>, then choose <b>Save to Files</b>, Mail, Messages or AirDrop.',
+        'The file name starts with the client name, then the project name and date.'])) +
+      sec('h-save', '7 · Saving & backup', list([
+        'There is no save button for the survey itself: everything is saved on this device as soon as you tap <b>Create Survey</b>, <b>Save</b>, <b>Finish</b> or <b>Save and Create Next Item</b>. Closing the app does not lose saved work.',
+        'An item you are still working on is not saved until you tap Finish or Save and Create Next Item.',
+        tablet ? '<b>WorkDrive backup:</b> tap <b>☁ Backup</b> on the main screen to connect Zoho WorkDrive once. After that every survey uploads automatically (PDF + data file) to <i>your folder › Client › Project</i> whenever there is signal. Each survey page shows when it was last backed up.'
+               : 'Surveys live on this phone in the home-screen app. Export a PDF of each finished survey.',
+        '<b>Restore:</b> tap <b>☁ Backup › Choose backup file…</b> and pick a survey’s <i>survey data.json</i> file to bring it back.',
+        'Do not uninstall the app or clear its storage — that erases surveys on this device.'])) +
+      sec('h-tips', '8 · Tips', list([
+        'Every delete asks you to confirm first.',
+        'Retaking an item’s photo clears its marks, so the app asks first.',
+        'Photos are also kept in your device’s Pictures › Site Surveys folder' + (tablet ? '.' : ' (tablet app only).'),
+        'Questions or ideas for the app? Contact Barton.'])) +
+      '</div></div>';
+    app.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => { const el = document.getElementById(b.dataset.jump); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   }
 
   // ---------- PROJECT FORM ----------
