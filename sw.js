@@ -1,7 +1,7 @@
 // Offline support for SAR BM: Site Survey.
 // With signal: always load the newest version (and keep a copy).
 // Without signal (or very weak signal): use the copy saved on the phone.
-const CACHE = 'site-survey-v11';
+const CACHE = 'site-survey-v12';
 const FILES = ['./', './index.html', './app.js', './styles.css', './jspdf.umd.min.js', './logo.png',
   './manifest.webmanifest', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png'];
 const NET_TIMEOUT = 3500;
