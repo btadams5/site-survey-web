@@ -33,72 +33,158 @@
     return { set: (m) => { d.querySelector('.busy-msg').textContent = m; }, close: () => d.remove() };
   }
 
-  // ---------- storage (IndexedDB, with in-memory fallback) ----------
-  let dbp, memMode = false;
+  // ---------- storage ----------
+  // Primary: IndexedDB. Every write is also mirrored to Cache Storage as a backup copy,
+  // and restored from there if IndexedDB ever comes back empty. If IndexedDB can't be
+  // opened at all, the backup copy becomes the main store. Memory-only is the last resort
+  // and shows a permanent warning so work is never lost silently.
+  let dbp, backend = 'idb';
   const mem = { projects: new Map(), items: new Map() };
   const ls = {
     get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } }
   };
-  function db() {
-    if (dbp) return dbp;
-    if (window.__FORCE_MEM) { memMode = true; dbp = Promise.resolve(null); return dbp; }
-    dbp = new Promise((res, rej) => {
+  const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
+  const reqP = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+
+  function openIDB(waitMs) {
+    return new Promise((res, rej) => {
       let r;
       try { r = indexedDB.open('site-survey', 1); } catch (e) { return rej(e); }
-      const t = setTimeout(() => rej(new Error('storage timed out')), 4000);
+      const t = setTimeout(() => rej(new Error('storage did not open')), waitMs);
       r.onupgradeneeded = () => {
         const d = r.result;
-        d.createObjectStore('projects', { keyPath: 'id' });
-        const s = d.createObjectStore('items', { keyPath: 'id' });
-        s.createIndex('projectId', 'projectId');
+        if (!d.objectStoreNames.contains('projects')) d.createObjectStore('projects', { keyPath: 'id' });
+        if (!d.objectStoreNames.contains('items')) d.createObjectStore('items', { keyPath: 'id' }).createIndex('projectId', 'projectId');
       };
       r.onsuccess = () => { clearTimeout(t); res(r.result); };
       r.onerror = () => { clearTimeout(t); rej(r.error); };
-      r.onblocked = () => { clearTimeout(t); rej(new Error('storage blocked')); };
-    }).catch(e => {
-      memMode = true;
-      console.warn('IndexedDB unavailable, using memory:', e);
-      setTimeout(() => toast('This browser blocks saving — surveys last only until the page is closed.', 5000), 300);
-      return null;
     });
+  }
+  // Backup copy in Cache Storage (one JSON entry per project / item)
+  const BK = 'survey-data-backup';
+  const bkUrl = (kind, id) => new URL('__survey-data/' + kind + '/' + encodeURIComponent(id), location.href).href;
+  const bk = {
+    ok: typeof caches !== 'undefined',
+    async put(kind, obj) { if (!bk.ok) return; const c = await caches.open(BK); await c.put(bkUrl(kind, obj.id), new Response(JSON.stringify(obj), { headers: { 'Content-Type': 'application/json' } })); },
+    async del(kind, id) { if (!bk.ok) return; const c = await caches.open(BK); await c.delete(bkUrl(kind, id)); },
+    async get(kind, id) { if (!bk.ok) return undefined; const c = await caches.open(BK); const r = await c.match(bkUrl(kind, id)); return r ? r.json() : undefined; },
+    async all(kind) {
+      if (!bk.ok) return [];
+      const c = await caches.open(BK), prefix = new URL('__survey-data/' + kind + '/', location.href).href;
+      const keys = (await c.keys()).filter(k => k.url.startsWith(prefix));
+      return Promise.all(keys.map(k => c.match(k).then(r => r.json())));
+    }
+  };
+  const mirror = (p) => p.catch(e => console.warn('backup write failed', e));
+
+  function db() {
+    if (dbp) return dbp;
+    dbp = (async () => {
+      if (!window.__FORCE_MEM) {
+        try { if (indexedDB.databases) await Promise.race([indexedDB.databases(), new Promise(r => setTimeout(r, 1500))]); } catch (e) { /* Safari wake-up poke */ }
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            const d = await openIDB(8000);
+            backend = 'idb';
+            await restoreFromBackup(d);
+            return d;
+          } catch (e) { console.warn('IndexedDB open failed', attempt, e); }
+        }
+        try { await caches.open(BK); backend = 'cache'; return null; } catch (e) { /* no cache storage either */ }
+      }
+      backend = 'mem';
+      return null;
+    })();
+    dbp.then(() => showStorageStatus());
     return dbp;
   }
-  async function tx(store, mode, fn) {
-    const d = await db();
+  async function restoreFromBackup(d) {
+    try {
+      const count = await idbTx(d, 'projects', 'readonly', s => reqP(s.count()));
+      if (count > 0 || !bk.ok) return;
+      const [ps, its] = await Promise.all([bk.all('project'), bk.all('item')]);
+      if (!ps.length) return;
+      await idbTx(d, 'projects', 'readwrite', s => Promise.all(ps.map(p => reqP(s.put(p)))));
+      await idbTx(d, 'items', 'readwrite', s => Promise.all(its.map(i => reqP(s.put(i)))));
+      setTimeout(() => toast('Restored ' + ps.length + ' survey(s) from the backup copy.', 5000), 400);
+    } catch (e) { console.warn('restore failed', e); }
+  }
+  function idbTx(d, store, mode, fn) {
     return new Promise((res, rej) => {
       const t = d.transaction(store, mode);
       const s = t.objectStore(store);
       let out;
-      Promise.resolve(fn(s)).then(v => { out = v; });
+      Promise.resolve(fn(s)).then(v => { out = v; }, e => { try { t.abort(); } catch (x) { /* ignore */ } rej(e); });
       t.oncomplete = () => res(out);
       t.onerror = () => rej(t.error);
       t.onabort = () => rej(t.error || new Error('Storage aborted'));
     });
   }
-  const reqP = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-  const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
-  async function useMem() { await db(); return memMode; }
+  async function tx(store, mode, fn) { return idbTx(await db(), store, mode, fn); }
+  async function mode() { await db(); return backend; }
+
   const Store = {
-    async allProjects() { if (await useMem()) return [...mem.projects.values()].map(clone); return tx('projects', 'readonly', s => reqP(s.getAll())); },
-    async getProject(id) { if (await useMem()) return clone(mem.projects.get(id)); return tx('projects', 'readonly', s => reqP(s.get(id))); },
-    async putProject(p) { if (await useMem()) { mem.projects.set(p.id, clone(p)); return; } return tx('projects', 'readwrite', s => reqP(s.put(p))); },
-    async getItem(id) { if (await useMem()) return clone(mem.items.get(id)); return tx('items', 'readonly', s => reqP(s.get(id))); },
-    async putItem(it) { if (await useMem()) { mem.items.set(it.id, clone(it)); return; } return tx('items', 'readwrite', s => reqP(s.put(it))); },
-    async deleteItem(id) { if (await useMem()) { mem.items.delete(id); return; } return tx('items', 'readwrite', s => reqP(s.delete(id))); },
+    async allProjects() {
+      const m = await mode();
+      if (m === 'idb') return tx('projects', 'readonly', s => reqP(s.getAll()));
+      if (m === 'cache') return bk.all('project');
+      return [...mem.projects.values()].map(clone);
+    },
+    async getProject(id) {
+      const m = await mode();
+      if (m === 'idb') return tx('projects', 'readonly', s => reqP(s.get(id)));
+      if (m === 'cache') return bk.get('project', id);
+      return clone(mem.projects.get(id));
+    },
+    async putProject(p) {
+      const m = await mode();
+      if (m === 'idb') { await tx('projects', 'readwrite', s => reqP(s.put(p))); return mirror(bk.put('project', p)); }
+      if (m === 'cache') return bk.put('project', p);
+      mem.projects.set(p.id, clone(p));
+    },
+    async getItem(id) {
+      const m = await mode();
+      if (m === 'idb') return tx('items', 'readonly', s => reqP(s.get(id)));
+      if (m === 'cache') return bk.get('item', id);
+      return clone(mem.items.get(id));
+    },
+    async putItem(it) {
+      const m = await mode();
+      if (m === 'idb') { await tx('items', 'readwrite', s => reqP(s.put(it))); return mirror(bk.put('item', it)); }
+      if (m === 'cache') return bk.put('item', it);
+      mem.items.set(it.id, clone(it));
+    },
+    async deleteItem(id) {
+      const m = await mode();
+      if (m === 'idb') { await tx('items', 'readwrite', s => reqP(s.delete(id))); return mirror(bk.del('item', id)); }
+      if (m === 'cache') return bk.del('item', id);
+      mem.items.delete(id);
+    },
     async items(projectId) {
+      const m = await mode();
       let list;
-      if (await useMem()) list = [...mem.items.values()].filter(i => i.projectId === projectId).map(clone);
-      else list = await tx('items', 'readonly', s => reqP(s.index('projectId').getAll(projectId)));
+      if (m === 'idb') list = await tx('items', 'readonly', s => reqP(s.index('projectId').getAll(projectId)));
+      else if (m === 'cache') list = (await bk.all('item')).filter(i => i.projectId === projectId);
+      else list = [...mem.items.values()].filter(i => i.projectId === projectId).map(clone);
       return list.sort((a, b) => a.seq - b.seq);
     },
     async deleteProject(id) {
       const its = await Store.items(id);
-      if (await useMem()) { its.forEach(i => mem.items.delete(i.id)); mem.projects.delete(id); return; }
-      await tx('items', 'readwrite', s => Promise.all(its.map(i => reqP(s.delete(i.id)))));
-      await tx('projects', 'readwrite', s => reqP(s.delete(id)));
+      for (const i of its) await Store.deleteItem(i.id);
+      const m = await mode();
+      if (m === 'idb') { await tx('projects', 'readwrite', s => reqP(s.delete(id))); return mirror(bk.del('project', id)); }
+      if (m === 'cache') return bk.del('project', id);
+      mem.projects.delete(id);
     }
   };
+  function showStorageStatus() {
+    if (backend !== 'mem' || window.__FORCE_MEM) return;
+    const bar = document.createElement('div');
+    bar.style.cssText = 'background:#AF1E2D;color:#fff;font-weight:700;padding:10px 16px;text-align:center;font-size:15px';
+    bar.textContent = '⚠ This device is not letting the app save. Surveys will be lost when the app closes — export a PDF before closing.';
+    const top = document.querySelector('.topbar'); if (top) top.after(bar);
+  }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
   // ---------- modals ----------
@@ -226,6 +312,13 @@
         '<div class="card proj" data-id="' + p.id + '"><h3>' + esc(p.name) + '</h3><div class="meta">' + (p.client ? esc(p.client) + '<br>' : '') +
         esc(fmtDate(p.date)) + '<br>' + esc(p.address) + '<br>Surveyed by ' + esc(p.surveyor) + '<br><b>' + counts[p.id] + ' item' + (counts[p.id] === 1 ? '' : 's') + '</b></div></div>').join('') + '</div>'
         : '<div class="card empty"><h2>No surveys yet</h2><p>Tap <b>New Survey</b> to get started.</p></div>');
+    app.insertAdjacentHTML('beforeend', '<div id="storeInfo" style="text-align:center;color:#888;font-size:13px;margin-top:28px"></div>');
+    (async () => {
+      let persisted = false;
+      try { persisted = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : false; } catch (e) { /* ignore */ }
+      const label = { idb: 'Saved on this device', cache: 'Saved on this device (backup store)', mem: 'NOT saving on this device' }[backend];
+      const el = $('#storeInfo'); if (el) el.textContent = label + (backend === 'idb' ? ' · backup copy on' : '') + (persisted ? ' · protected' : '');
+    })();
     $('#newProj').onclick = () => go({ name: 'projectForm' });
     app.querySelectorAll('.proj').forEach(c => c.onclick = () => go({ name: 'project', id: c.dataset.id }));
   }
@@ -782,6 +875,7 @@
       const logo = await logoData();
       const red = [175, 30, 45], gray = [120, 121, 123], ink = [29, 29, 31];
 
+      const headName = (p.client ? p.client + '  —  ' : '') + p.name;
       const footer = () => {
         doc.setDrawColor(...red); doc.setLineWidth(1.5); doc.line(M, PH - 46, PW - M, PH - 46);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...gray);
@@ -795,9 +889,13 @@
       doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(...red);
       doc.text('SITE SURVEY', PW / 2, y, { align: 'center' }); y += 34;
       doc.setFontSize(26); doc.setTextColor(...ink);
-      doc.splitTextToSize(p.name, PW - 2 * M - 40).forEach(l => { doc.text(l, PW / 2, y, { align: 'center' }); y += 32; });
+      doc.splitTextToSize(p.client || p.name, PW - 2 * M - 40).forEach(l => { doc.text(l, PW / 2, y, { align: 'center' }); y += 32; });
+      if (p.client) {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(19); doc.setTextColor(...gray);
+        doc.splitTextToSize(p.name, PW - 2 * M - 40).forEach(l => { doc.text(l, PW / 2, y - 4, { align: 'center' }); y += 24; });
+      }
       y += 20;
-      const rows = [['Client', p.client || '—'], ['Date', fmtDate(p.date)], ['Address', p.address], ['Surveyed by', p.surveyor], ['Items surveyed', String(items.length)]];
+      const rows = [['Client', p.client || '—'], ['Project', p.name], ['Date', fmtDate(p.date)], ['Address', p.address], ['Surveyed by', p.surveyor], ['Items surveyed', String(items.length)]];
       rows.forEach(([k, v]) => {
         doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...gray); doc.text(k.toUpperCase(), 130, y);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(13); doc.setTextColor(...ink);
@@ -820,7 +918,7 @@
         doc.addPage();
         if (logo) { const lh = 30, lw = lh * logo.w / logo.h; doc.addImage(logo.url, 'JPEG', M, 26, lw, lh); }
         doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...gray);
-        doc.text(p.name, PW - M, 38, { align: 'right', maxWidth: 300 });
+        doc.text(headName, PW - M, 38, { align: 'right', maxWidth: 330 });
         doc.text('Item ' + (i + 1) + ' of ' + items.length, PW - M, 51, { align: 'right' });
         doc.setFillColor(...red); doc.rect(M, 66, PW - 2 * M, 3, 'F');
         let yy = 96;
@@ -860,7 +958,7 @@
       const summaryHeader = () => {
         if (logo) { const lh = 30, lw = lh * logo.w / logo.h; doc.addImage(logo.url, 'JPEG', M, 26, lw, lh); }
         doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...gray);
-        doc.text(p.name, PW - M, 38, { align: 'right', maxWidth: 300 });
+        doc.text(headName, PW - M, 38, { align: 'right', maxWidth: 330 });
         doc.text('Summary', PW - M, 51, { align: 'right' });
         doc.setFillColor(...red); doc.rect(M, 66, PW - 2 * M, 3, 'F');
       };
@@ -902,7 +1000,7 @@
         doc.text('Page ' + i + ' of ' + n, PW - M, PH - 20, { align: 'right' });
       }
 
-      const fname = (p.name + ' - Site Survey - ' + p.date).replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120) + '.pdf';
+      const fname = ((p.client ? p.client + ' - ' : '') + p.name + ' - Site Survey - ' + p.date).replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120) + '.pdf';
       b.set('Saving PDF…');
       if (Bridge && Bridge.savePdf) {
         const b64 = doc.output('datauristring').split(',')[1];
