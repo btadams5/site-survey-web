@@ -411,7 +411,12 @@
         'Retaking an item’s photo clears its marks, so the app asks first.',
         'Photos are also kept in your device’s Pictures › Site Surveys folder' + (tablet ? '.' : ' (tablet app only).'),
         'Questions or ideas for the app? Contact Barton.'])) +
+      '<p class="sub" id="verInfo" style="margin-top:22px;font-size:13px"></p>' +
       '</div></div>';
+    try {
+      const info = Bridge && Bridge.appInfo ? JSON.parse(Bridge.appInfo()) : null;
+      $('#verInfo').textContent = info ? 'App build ' + info.app + ' · screens version ' + info.screens + ' · updates install automatically when there is signal' : '';
+    } catch (e) { /* ignore */ }
     app.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => { const el = document.getElementById(b.dataset.jump); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   }
 
@@ -1727,6 +1732,44 @@
     }
     const clean = (t) => String(t || '').replace(/[\\/:*?"<>|]+/g, '-').trim() || 'Untitled';
 
+    // Calls add(file) for each photo: building photo, every item photo with its marks (as in the report), project photos
+    async function eachPhotoFile(p, items, add) {
+      const outline = buildOutline(items);
+      const jpg = (url) => String(url).split(',')[1];
+      const nm = (t, n) => clean(t).slice(0, n || 70).trim();
+      const pad = (label) => { const [a, ...rest] = String(label).split('.'); return [a.padStart(outline.length >= 10 ? 2 : 1, '0')].concat(rest).join('.'); };
+      if (p.photo) await add({ name: '00 Building - ' + nm(p.name) + '.jpg', mime: 'image/jpeg', b64: jpg(p.photo) });
+      const one = async (n) => {
+        const it = n.it, parent = kindOf(it) === 'parent';
+        if (!it.photo) return;
+        const url = parent ? it.photo : await composite(it, 2400, 0.9);
+        await add({ name: 'Item ' + pad(n.label) + ' - ' + nm(it.name) + (parent ? ' (parent)' : '') + '.jpg', mime: 'image/jpeg', b64: jpg(url) });
+      };
+      for (const n of outline) { await one(n); for (const c of n.children) await one(c); }
+      const ex = p.extraPhotos || [];
+      for (let i = 0; i < ex.length; i++) {
+        if (!ex[i].photo) continue;
+        await add({ name: 'Project photo ' + String(i + 1).padStart(ex.length >= 10 ? 2 : 1, '0') + (ex[i].note ? ' - ' + nm(ex[i].note, 50) : '') + '.jpg', mime: 'image/jpeg', b64: jpg(ex[i].photo) });
+      }
+    }
+    // Upload a set of files to WorkDrive folder path. produce(add) calls add(file) for each file;
+    // on the Android app each file is handed over in pieces as soon as it is ready.
+    async function uploadFiles(path, produce) {
+      if (Bridge.stageChunk && Bridge.zohoUploadStaged) {
+        const job = 'bk' + uid();
+        let n = 0;
+        try {
+          await produce((f) => stageToNative(job, n++, f.name, f.mime, f.text != null ? 'text' : 'b64', f.text != null ? f.text : f.b64));
+        } catch (e) { Bridge.stageDiscard(job); throw e; }
+        if (!n) { Bridge.stageDiscard(job); return; }
+        await new Promise((res, rej) => { const id = 'z' + (++seq); pending[id] = { res, rej }; Bridge.zohoUploadStaged(job, JSON.stringify({ path }), id); });
+      } else {
+        const files = [];
+        await produce((f) => { files.push(f); });
+        if (files.length) await call('zohoUpload', { path, files });
+      }
+    }
+
     async function backupProject(p) {
       const items = await Store.items(p.id);
       // thumbnails are left out (they are rebuilt on restore) to keep the file smaller
@@ -1742,15 +1785,9 @@
         files.push({ name: base + ' - Site Survey.pdf', mime: 'application/pdf', b64: doc.output('datauristring').split(',')[1] });
       }
       const path = [p.client || 'No client', p.name];
-      if (Bridge.stageChunk && Bridge.zohoUploadStaged) {
-        const job = 'bk' + uid();
-        try {
-          files.forEach((f, i) => stageToNative(job, i, f.name, f.mime, f.text != null ? 'text' : 'b64', f.text != null ? f.text : f.b64));
-        } catch (e) { Bridge.stageDiscard(job); throw e; }
-        await new Promise((res, rej) => { const id = 'z' + (++seq); pending[id] = { res, rej }; Bridge.zohoUploadStaged(job, JSON.stringify({ path }), id); });
-      } else {
-        await call('zohoUpload', { path, files });
-      }
+      await uploadFiles(path, (add) => files.forEach(add));
+      // the photos, as separate image files, in a Photos folder next to the report
+      await uploadFiles(path.concat('Photos'), (add) => eachPhotoFile(p, items, add));
     }
 
     async function run() {
@@ -1917,5 +1954,13 @@
   // test hook
   window.__survey = { Store, go, get ed() { return ed; }, buildPDF, buildOutline, composite, Backup, get view() { return view; } };
 
-  go({ name: 'home' });
+  // ---------- app updates (Android app) ----------
+  // A newer version of these screens was downloaded in the background.
+  window.onAppUpdateReady = (v) => {
+    if (!(Bridge && Bridge.applyUpdate)) return;
+    if (view.name === 'home' && !modal.open.length && !document.querySelector('.busy')) Bridge.applyUpdate();
+    else toast('App update downloaded. It will be used next time you open the app.', 5000);
+  };
+
+  go({ name: 'home' }).then(() => { if (Bridge && Bridge.bootOk) Bridge.bootOk(); });
 })();

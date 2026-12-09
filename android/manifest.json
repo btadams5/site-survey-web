@@ -1,0 +1,36 @@
+{
+ "version": 1,
+ "minApp": 17,
+ "files": [
+  {
+   "name": "index.html",
+   "size": 789,
+   "sha256": "54137674d12fe36aadff89774f38982a6cd60dd29e0d03d9cf034564a36c58d9"
+  },
+  {
+   "name": "app.js",
+   "size": 121919,
+   "sha256": "0fb13517a0c7d06507f6abf8b3f61c4194382a63bcb00871c3c09a3fd83dc773"
+  },
+  {
+   "name": "styles.css",
+   "size": 11813,
+   "sha256": "7225c8dfea60c35e0ffb3ace29936d09192e41bdd867080dfa0064cfb7c6cfa2"
+  },
+  {
+   "name": "jspdf.umd.min.js",
+   "size": 365730,
+   "sha256": "85ba2cc3ff858a20fa49fe6e457bec863ea40b55a9f3725e58a940e62f6f61a4"
+  },
+  {
+   "name": "logo.png",
+   "size": 216155,
+   "sha256": "84bf5c3080dab100c76639e6ad6a4dbbc8e93253c16b0c72f26c6713696ef9ef"
+  },
+  {
+   "name": "version.json",
+   "size": 17,
+   "sha256": "5f5f1aeb8de194071cf51a6a0d35a3742d2eae1205542e942de121dc21576fc4"
+  }
+ ]
+}
