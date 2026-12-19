@@ -49,8 +49,8 @@
   },
   {
    "name": "data-sales.js",
-   "size": 10135,
-   "sha256": "e09571f39ebc118a7610001c463cc39c6aa1eda1892f5fc59205c0c22f3117ff"
+   "size": 11051,
+   "sha256": "78fb37fdad597f561ff6a6fdf9d48dfc260f84e263cb3dbb6ba72e8bd7ccaedc"
   },
   {
    "name": "dim-1.jpg",
@@ -99,8 +99,8 @@
   },
   {
    "name": "hub.js",
-   "size": 47748,
-   "sha256": "272e0857ba80a63b78bcc7aebd1c533c5ee80a28d201cfaf4f0238354d1d61fb"
+   "size": 49012,
+   "sha256": "9d885fa3fbb40e25a3ff3728780c585873901070e5ca73c5cd9c6a52344c2d25"
   },
   {
    "name": "index.html",
@@ -326,6 +326,36 @@
    "name": "prod-yard-sign.jpg",
    "size": 68540,
    "sha256": "917ea5034dc7d3b5834eee638fc998610d2ffbabf04f37dbfa7f5fb311c73e56"
+  },
+  {
+   "name": "pylon-1.jpg",
+   "size": 436378,
+   "sha256": "a69dfe829eb91b82ad908da2477b145280efceaae2b6bf61746c4ef63be47a0c"
+  },
+  {
+   "name": "pylon-2.jpg",
+   "size": 321104,
+   "sha256": "347f339c96759dfdea44c3581917de8362b2095c48a79e3bec67aeee11d4480c"
+  },
+  {
+   "name": "pylon-3.jpg",
+   "size": 159944,
+   "sha256": "ccdfd9736dfa38b6aa4aa43ef4c85dfbd632abec3dcf4ae403bb075d0d77d142"
+  },
+  {
+   "name": "pylon-4.jpg",
+   "size": 354556,
+   "sha256": "05704754a04b32be406ed53449d399281a4968f8366bbbdaf0d7266362e963c3"
+  },
+  {
+   "name": "pylon-5.jpg",
+   "size": 302451,
+   "sha256": "60d387748d8b9aee94975e11f13873c948e9fafbe840a0f9ab59c4c5f5291b25"
+  },
+  {
+   "name": "pylon-6.jpg",
+   "size": 431199,
+   "sha256": "bdfd95b040396ad1d214df911f267a92020fbc86e604c5208d83f2b821f3c6ae"
   },
   {
    "name": "spec-astra.jpg",

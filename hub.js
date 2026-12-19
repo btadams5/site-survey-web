@@ -563,6 +563,14 @@
         '<path d="M40 170 L110 170 L40 240Z M210 170 L270 170 L210 230Z" fill="#fff" opacity=".18"/><rect x="172" y="205" width="56" height="95" fill="#22303D"/>' +
         '<path d="M24 150 H376 L360 168 H40Z" fill="' + red + '"/>' +
         '<defs><radialGradient id="lbg" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#F2E6B8" stop-opacity=".5"/></radialGradient></defs>',
+      pylon: '<rect width="400" height="300" fill="#EEF2F5"/><rect y="270" width="400" height="30" fill="#9CC17F"/>' +
+        '<rect x="168" y="150" width="16" height="125" fill="#6C7177"/><rect x="216" y="150" width="16" height="125" fill="#6C7177"/>' +
+        '<rect x="110" y="20" width="180" height="140" rx="4" fill="#30343A"/>' +
+        '<rect x="118" y="28" width="164" height="42" fill="' + red + '"/><text x="200" y="57" text-anchor="middle" font-family="Helvetica,Arial" font-size="20" font-weight="800" fill="#fff">OAKVIEW PLAZA</text>' +
+        '<rect x="118" y="74" width="164" height="26" fill="#fff"/><text x="200" y="93" text-anchor="middle" font-family="Helvetica,Arial" font-size="14" font-weight="700" fill="#2F3A45">Bluebird Café</text>' +
+        '<rect x="118" y="103" width="164" height="26" fill="#fff"/><text x="200" y="122" text-anchor="middle" font-family="Georgia,serif" font-size="14" font-weight="700" fill="#2E7D32">Maple Dental</text>' +
+        '<rect x="118" y="132" width="164" height="22" fill="#fff"/><text x="200" y="148" text-anchor="middle" font-family="Helvetica,Arial" font-size="12" font-weight="700" fill="#555">NOW LEASING</text>' +
+        '<rect x="140" y="262" width="120" height="14" rx="3" fill="#B8A58C"/>',
       neon: '<rect width="400" height="300" fill="#1B1B22"/><rect x="60" y="60" width="280" height="170" rx="16" fill="#fff" opacity=".06" stroke="#fff" stroke-opacity=".15"/>' +
         '<g fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#ng)">' +
         '<text x="200" y="135" text-anchor="middle" font-family="Brush Script MT,Segoe Script,cursive" font-style="italic" font-size="64" stroke="#FF4FD8" stroke-width="3">Good Vibes</text>' +
