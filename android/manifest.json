@@ -1,5 +1,5 @@
 {
- "version": 21,
+ "version": 22,
  "minApp": 17,
  "files": [
   {
@@ -114,8 +114,8 @@
   },
   {
    "name": "index.html",
-   "size": 1009,
-   "sha256": "69d02c70fc3c13adf233c0e00109fd44b62048b74f96286a4dcf3014506e767c"
+   "size": 1029,
+   "sha256": "6e8cefaa489c271dcd5479d9b1489d3bb3ec7adb8f50f9e5291d6b67f6902b71"
   },
   {
    "name": "jspdf.umd.min.js",
@@ -599,13 +599,13 @@
   },
   {
    "name": "styles.css",
-   "size": 12488,
-   "sha256": "1c8573839f8ae115d94562f7bc55642d033271c4bf9307c2ee035e1855234e7b"
+   "size": 12869,
+   "sha256": "64182aa2999c3520d34f82bac895749ddc4d9958e8856636e6f20bef5b391bcd"
   },
   {
    "name": "version.json",
    "size": 15,
-   "sha256": "bf5a0937021a5041e01b1651eb5e6a0acc67a4ee3825d3abade1627689156b11"
+   "sha256": "b360677ba84ef3b845454124987643a4e4e680b0082140c83eea52ab0565a9c7"
   },
   {
    "name": "win-1.jpg",

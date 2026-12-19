@@ -100,7 +100,7 @@ input:focus,textarea:focus{outline:none;border-color:var(--red)}
 .dims label{flex:1;font-weight:700;font-size:14px;color:#444}
 .dims input{margin-top:4px}
 /* notch / home-indicator spacing when installed on iPhone */
-.topbar{padding-top:max(8px,env(safe-area-inset-top));padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.topbar{padding-top:calc(8px + env(safe-area-inset-top));padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 main{padding-bottom:max(20px,env(safe-area-inset-bottom))}
 @media (max-width:600px){.logo{height:38px}.top-title{font-size:15px}main{padding:14px}}
 .bk-status{font-weight:700;font-size:15px;margin:-4px 0 14px}
@@ -176,3 +176,8 @@ fieldset.ctype legend .req{color:var(--red)}
 .ctype-opt input{width:22px;height:22px;accent-color:var(--red);margin:0}
 .ctype-opt:has(input:checked){border-color:var(--red);background:#fdf2f3}
 [hidden]{display:none!important}
+/* iPhone home-screen app draws under the status bar: keep menus, toasts and the presenter clear of it */
+.top-menu{top:calc(64px + env(safe-area-inset-top))}
+.toast{bottom:calc(28px + env(safe-area-inset-bottom))}
+.presenter{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);box-sizing:border-box}
+.pr-x{top:calc(14px + env(safe-area-inset-top))}
