@@ -49,8 +49,8 @@
   },
   {
    "name": "data-sales.js",
-   "size": 10101,
-   "sha256": "1d7d82c8488eeafe8890de43e394bcbfd2f71a0b814979a1425ea8d0968942f6"
+   "size": 10135,
+   "sha256": "fb79937c3916b48fc3c1b755b1ef09cfda98d55f20fb09707196aa646d85b04d"
   },
   {
    "name": "dim-1.jpg",
@@ -111,6 +111,21 @@
    "name": "jspdf.umd.min.js",
    "size": 365730,
    "sha256": "85ba2cc3ff858a20fa49fe6e457bec863ea40b55a9f3725e58a940e62f6f61a4"
+  },
+  {
+   "name": "lb-1.jpg",
+   "size": 187254,
+   "sha256": "f901062bf954a53ad323110e918059323af24720ca2786e52baf3661ef405258"
+  },
+  {
+   "name": "lb-2.jpg",
+   "size": 162197,
+   "sha256": "dab00ea9abcb4fdcc2e49e183de63f31c7e4393c74333868e803fa600e3d0fe0"
+  },
+  {
+   "name": "lb-3.jpg",
+   "size": 156460,
+   "sha256": "5066fd7441d24b93100445f62b2a029b62bc34219c803d51646db45fd5859176"
   },
   {
    "name": "logo.png",
