@@ -1,5 +1,5 @@
 {
- "version": 14,
+ "version": 15,
  "minApp": 17,
  "files": [
   {
@@ -49,8 +49,8 @@
   },
   {
    "name": "data-sales.js",
-   "size": 13528,
-   "sha256": "fb5eab0015ecddd91072d362e9cecda319a9b132081827bec973e8da17822bd3"
+   "size": 13540,
+   "sha256": "ac88f89d3c2cf400efb51151387ac0faf0bebb28ba9c2a298a33c3ee72f0bfd7"
   },
   {
    "name": "dim-1.jpg",
@@ -126,6 +126,11 @@
    "name": "lb-3.jpg",
    "size": 156460,
    "sha256": "5066fd7441d24b93100445f62b2a029b62bc34219c803d51646db45fd5859176"
+  },
+  {
+   "name": "lb-4.jpg",
+   "size": 241284,
+   "sha256": "01d67617c0076af1624087681d85aa5a303fc1f1c016ca9f4389bb85b557523a"
   },
   {
    "name": "logo.png",
@@ -565,7 +570,7 @@
   {
    "name": "version.json",
    "size": 15,
-   "sha256": "888be414474a9dcba1f8e051ea8cbcfab30272df1ecc52eb0a733b6e5028fbe5"
+   "sha256": "9d2f8eda435011e1081ad24abda40b51ddc12ded931fa099a56cad319a2e5e73"
   }
  ]
 }
