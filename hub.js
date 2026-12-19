@@ -378,7 +378,7 @@
   function renderSignTypes() {
     C.setTop('Sign Types', true, false);
     C.app.innerHTML = head('Sign Types', 'Permanent signage. Tap a type to see examples and what to ask the client.') +
-      '<div class="prod-grid">' + S.signTypes.map(t => '<button class="prod-card" data-id="' + t.id + '"><div class="prod-img svg">' + (t.photos[0] ? '<img src="' + t.photos[0] + '" alt="">' : drawing((t.drawings || [t.id])[0])) + '</div>' +
+      '<div class="prod-grid">' + S.signTypes.map(t => '<button class="prod-card" data-id="' + t.id + '"><div class="prod-img svg">' + drawing((t.drawings || [t.id])[0]) + '</div>' +
         '<div class="prod-name">' + esc(t.name) + '</div></button>').join('') + '</div>';
     C.app.querySelectorAll('.prod-card').forEach(b => b.onclick = () => C.go({ name: 'signType', id: b.dataset.id }));
   }
@@ -585,7 +585,7 @@
       pylon: '<rect width="400" height="300" fill="#EEF2F5"/><rect y="270" width="400" height="30" fill="#9CC17F"/>' +
         '<rect x="168" y="150" width="16" height="125" fill="#6C7177"/><rect x="216" y="150" width="16" height="125" fill="#6C7177"/>' +
         '<rect x="110" y="20" width="180" height="140" rx="4" fill="#30343A"/>' +
-        '<rect x="118" y="28" width="164" height="42" fill="' + red + '"/><text x="200" y="57" text-anchor="middle" font-family="Helvetica,Arial" font-size="20" font-weight="800" fill="#fff">OAKVIEW PLAZA</text>' +
+        '<rect x="118" y="28" width="164" height="42" fill="' + red + '"/><text x="200" y="57" text-anchor="middle" font-family="Helvetica,Arial" font-size="17" font-weight="800" fill="#fff">OAKVIEW PLAZA</text>' +
         '<rect x="118" y="74" width="164" height="26" fill="#fff"/><text x="200" y="93" text-anchor="middle" font-family="Helvetica,Arial" font-size="14" font-weight="700" fill="#2F3A45">Bluebird Café</text>' +
         '<rect x="118" y="103" width="164" height="26" fill="#fff"/><text x="200" y="122" text-anchor="middle" font-family="Georgia,serif" font-size="14" font-weight="700" fill="#2E7D32">Maple Dental</text>' +
         '<rect x="118" y="132" width="164" height="22" fill="#fff"/><text x="200" y="148" text-anchor="middle" font-family="Helvetica,Arial" font-size="12" font-weight="700" fill="#555">NOW LEASING</text>' +
