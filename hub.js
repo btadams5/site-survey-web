@@ -55,10 +55,10 @@
   function renderHub() {
     C.setTop('Signarama Belle Meade', false, false);
     const tiles = [
-      { id: 'owner', ico: '🔒', name: 'Owner', sub: 'Code Library · Pricing' },
-      { id: 'sales', ico: '💼', name: 'Sales', sub: 'Products · One-Sheets' },
       { id: 'install', ico: '🛠️', name: 'Installation', sub: 'Site Surveys · Sign Codes' },
+      { id: 'sales', ico: '💼', name: 'Sales', sub: 'Products · One-Sheets' },
       { id: 'production', ico: '🏭', name: 'Production', sub: 'Materials · Art Specs · ADA' },
+      { id: 'owner', ico: '🔒', name: 'Owner', sub: 'Code Library · Pricing' },
     ];
     C.app.innerHTML = '<div class="hub-home">' + tiles.map(t =>
       '<button class="hub-tile hub-tile-' + t.id + '" data-go="' + t.id + '"><span class="hub-tile-ico">' + t.ico + '</span><span class="hub-tile-name">' + t.name +
