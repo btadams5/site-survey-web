@@ -13,13 +13,13 @@
     sales: renderSales, products: renderProducts, product: renderProduct, signTypes: renderSignTypes, signType: renderSignType,
     oneSheets: renderOneSheets, oneSheet: renderOneSheet,
     install: renderInstall, codes: renderCodes, code: renderCode, safety: renderSafety,
-    production: renderProduction, materials: renderMaterials, specs: renderSpecs, spec: renderSpec, ada: renderAda,
+    production: renderProduction, materials: renderMaterials, specs: renderSpecs, specTemplates: renderSpecTemplates, spec: renderSpec, ada: renderAda,
   };
   const PARENT = {
     owner: 'hub', ownerCodes: 'owner', ownerCode: 'ownerCodes', ownerCalc: 'owner',
     sales: 'hub', products: 'sales', product: 'products', signTypes: 'sales', signType: 'signTypes', oneSheets: 'sales', oneSheet: 'oneSheets',
     install: 'hub', codes: 'install', code: 'codes', safety: 'install',
-    production: 'hub', materials: 'production', specs: 'production', spec: 'specs', ada: 'production',
+    production: 'hub', materials: 'production', specs: 'production', specTemplates: 'specs', spec: 'specs', ada: 'production',
   };
 
   const Hub = {
@@ -34,6 +34,7 @@
     parentOf(v) {
       if (v.name === 'materials' && v.from === 'sales') return { name: 'sales' };
       if (v.name === 'product') return { name: 'products', group: v.group };
+      if (v.name === 'spec' && P.artSpecs[v.i] && !/for clients/.test(P.artSpecs[v.i].name)) return { name: 'specTemplates' };
       return { name: PARENT[v.name] || 'hub' };
     },
     handleBack() { if (Presenter.open) { Presenter.close(); return true; } return false; },
@@ -533,10 +534,18 @@
   }
   function renderSpecs() {
     C.setTop('Art Specs & Templates', true, false);
-    const items = P.artSpecs.map((a, i) => ({ ico: /for clients/.test(a.name) ? '📘' : '📐', title: a.name.replace(/\s*\(for clients\)/, ''),
-      sub: /for clients/.test(a.name) ? 'Client guide · Email PDF' : 'Vendor template · Email PDF', go: () => C.go({ name: 'spec', i }) }));
-    C.app.innerHTML = head('Art Specs & Templates', 'Our artwork guidelines and Canva export guide for clients, plus vendor templates (bleed, safe and finished sizes).') +
-      menu(items);
+    const guides = P.artSpecs.map((a, i) => ({ a, i })).filter(x => /for clients/.test(x.a.name));
+    const nTpl = P.artSpecs.length - guides.length;
+    const items = guides.map(({ a, i }) => ({ ico: '📘', title: a.name.replace(/\s*\(for clients\)/, ''), sub: 'Client guide · Email PDF', go: () => C.go({ name: 'spec', i }) }))
+      .concat([{ ico: '📁', title: 'Product Artwork Templates', sub: nTpl + ' vendor templates · bleed, safe and finished sizes', go: () => C.go({ name: 'specTemplates' }) }]);
+    C.app.innerHTML = head('Art Specs & Templates', 'Client artwork guides and product templates. Open one to view it or email the PDF.') + menu(items);
+    bindMenu(items);
+  }
+  function renderSpecTemplates() {
+    C.setTop('Product Artwork Templates', true, false);
+    const items = P.artSpecs.map((a, i) => ({ a, i })).filter(x => !/for clients/.test(x.a.name))
+      .map(({ a, i }) => ({ ico: '📐', title: a.name, sub: 'Vendor template · Email PDF', go: () => C.go({ name: 'spec', i }) }));
+    C.app.innerHTML = head('Product Artwork Templates', 'Bleed, safe and finished sizes from the vendor templates.') + menu(items);
     bindMenu(items);
   }
   function renderSpec(v) {
