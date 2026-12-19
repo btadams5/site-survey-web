@@ -55,6 +55,17 @@ mark{background:#FFE08A;padding:0 1px;border-radius:2px}
 .lock-card .field{text-align:left}
 .lock-card input[type=password]{width:100%;font-size:20px;padding:14px;border:2px solid #ccc;border-radius:10px;margin-top:6px}
 .lock-ico{font-size:46px;margin-bottom:6px}
+.pin-dots{display:flex;justify-content:center;gap:18px;margin:10px 0 6px}
+.pin-dots span{width:20px;height:20px;border-radius:50%;border:2px solid var(--ink);transition:background .1s}
+.pin-dots span.on{background:var(--ink)}
+.pin-dots.shake{animation:pinshake .35s}
+@keyframes pinshake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+.pin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:320px;margin:8px auto 0}
+.pin-key{height:72px;border-radius:50%;border:none;background:#F0F0F1;font-size:30px;font-weight:600;color:var(--ink);font-family:inherit;cursor:pointer;aspect-ratio:1/1;width:72px;justify-self:center}
+.pin-key:active{background:#d9d9db}
+.pin-key.pin-fn{background:transparent;font-size:18px;font-weight:700;color:#666}
+.busy-pad{opacity:.5;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.pin-dots.shake{animation:none}}
 
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px;-webkit-overflow-scrolling:touch}
 .chip{flex:0 0 auto;border:2px solid #ccc;background:#fff;border-radius:30px;padding:9px 16px;font-size:15px;font-weight:600;font-family:inherit;color:var(--ink)}

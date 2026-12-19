@@ -94,13 +94,13 @@
   },
   {
    "name": "hub.css",
-   "size": 10885,
-   "sha256": "ee78df590b116f83f5ab1ccee77860bf051a8c43325e72991cfc2d91c0c14c06"
+   "size": 11781,
+   "sha256": "22fc22948a1b59929922cde2b81696346261b7e959cbf9f3844f88adf0862467"
   },
   {
    "name": "hub.js",
-   "size": 49012,
-   "sha256": "9d885fa3fbb40e25a3ff3728780c585873901070e5ca73c5cd9c6a52344c2d25"
+   "size": 50009,
+   "sha256": "e27022d7934e97dcaeb183a5735cde698deed7acc4b7be194624b4bc62734434"
   },
   {
    "name": "index.html",
@@ -210,7 +210,7 @@
   {
    "name": "owner.enc.js",
    "size": 15647,
-   "sha256": "5e6a8d1d9ebb70fef697da390fcca2db6c221cfd09ded2e39e2d20fdad4db3f5"
+   "sha256": "1353ee5fc1995e5f1efccc2ad58202dbb14b989273380f158a0224b8eacf9d1a"
   },
   {
    "name": "prod-10ft-seg-fabric-display.jpg",

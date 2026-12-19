@@ -120,29 +120,48 @@
       return;
     }
     C.setTop('Owner', true, false);
-    C.app.innerHTML = '<div class="form card lock-card"><div class="lock-ico">🔒</div><h2>Owner only</h2>' +
-      '<p class="sub">Enter the owner passcode. This section is encrypted inside the app, so it can\'t be opened without the passcode, even by viewing the app\'s files.</p>' +
-      '<label class="field">Passcode<input type="password" id="ownPass" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false"></label>' +
-      '<div class="err" id="ownErr"></div><button class="btn btn-primary btn-block" id="ownGo">Unlock</button></div>';
-    const inp = C.$('#ownPass'), err = C.$('#ownErr'), btn = C.$('#ownGo');
-    setTimeout(() => inp.focus(), 50);
+    const LEN = 4;
+    let code = '';
+    C.app.innerHTML = '<div class="card lock-card"><div class="lock-ico">🔒</div><h2>Owner only</h2>' +
+      '<p class="sub">Enter the owner code.</p>' +
+      '<div class="pin-dots" id="pinDots">' + Array.from({ length: LEN }, () => '<span></span>').join('') + '</div>' +
+      '<div class="err" id="ownErr"></div>' +
+      '<div class="pin-pad">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clr', '0', 'del'].map(k =>
+        '<button class="pin-key' + (k.length > 1 ? ' pin-fn' : '') + '" data-k="' + k + '" aria-label="' + (k === 'del' ? 'Delete' : k === 'clr' ? 'Clear' : k) + '">' +
+        (k === 'del' ? '⌫' : k === 'clr' ? 'Clear' : k) + '</button>').join('') + '</div></div>';
+    const dots = C.$('#pinDots'), err = C.$('#ownErr'), pad = C.app.querySelector('.pin-pad');
+    let busy = false;
+    const draw = () => dots.querySelectorAll('span').forEach((d, i) => d.classList.toggle('on', i < code.length));
     const tryIt = async () => {
       const now = Date.now();
-      if (now < Owner.waitUntil) { err.textContent = 'Too many tries. Wait ' + Math.ceil((Owner.waitUntil - now) / 1000) + ' seconds.'; return; }
-      if (!inp.value) return;
-      btn.disabled = true; btn.textContent = 'Checking…'; err.textContent = '';
+      if (now < Owner.waitUntil) { err.textContent = 'Too many tries. Wait ' + Math.ceil((Owner.waitUntil - now) / 1000) + ' seconds.'; code = ''; draw(); return; }
+      busy = true; pad.classList.add('busy-pad'); err.textContent = 'Checking…';
       try {
-        await Owner.unlock(inp.value.trim());
-        Owner.fails = 0; C.go({ name: 'owner' });
+        await Owner.unlock(code);
+        Owner.fails = 0; document.removeEventListener('keydown', onKey); C.go({ name: 'owner' });
       } catch (e) {
         Owner.fails++;
         if (Owner.fails >= 5) { Owner.waitUntil = Date.now() + 30000; Owner.fails = 0; }
-        err.textContent = e.message === 'nocrypto' ? 'This browser can\'t unlock the owner section.' : 'That passcode didn\'t work.';
-        btn.disabled = false; btn.textContent = 'Unlock'; inp.select();
-      }
+        err.textContent = e.message === 'nocrypto' ? 'This browser can\'t unlock the owner section.' : 'Wrong code. Try again.';
+        dots.classList.add('shake'); setTimeout(() => dots.classList.remove('shake'), 400);
+        code = ''; draw();
+      } finally { busy = false; pad.classList.remove('busy-pad'); }
     };
-    btn.onclick = tryIt;
-    inp.onkeydown = (e) => { if (e.key === 'Enter') tryIt(); };
+    const press = (k) => {
+      if (busy) return;
+      if (k === 'del') code = code.slice(0, -1);
+      else if (k === 'clr') code = '';
+      else if (/^\d$/.test(k) && code.length < LEN) code += k;
+      if (code.length) err.textContent = '';
+      draw();
+      if (code.length === LEN) tryIt();
+    };
+    pad.querySelectorAll('.pin-key').forEach(b => b.onclick = () => press(b.dataset.k));
+    function onKey(e) {
+      if (!C.view || C.view.name !== 'owner' || Owner.data) { document.removeEventListener('keydown', onKey); return; }
+      if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('del');
+    }
+    document.addEventListener('keydown', onKey);
   }
 
   // ---------- Sign Code Library ----------
