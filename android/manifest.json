@@ -1,11 +1,11 @@
 {
- "version": 13,
+ "version": 14,
  "minApp": 17,
  "files": [
   {
    "name": "app.js",
    "size": 125064,
-   "sha256": "f7079d6c9c1dd02f710d4fb87cf0bfb9fdf43f716b024c5375aeb055891b044c"
+   "sha256": "496b6e396092ee83d42ac0ef44e2bede6da2af71d42d5d9c04060761306aff0a"
   },
   {
    "name": "chan-1.jpg",
@@ -565,7 +565,7 @@
   {
    "name": "version.json",
    "size": 15,
-   "sha256": "5b983068f30f0ec96fd971e27cf5eb72efed9be015a5384e84feb7e7d49c9139"
+   "sha256": "888be414474a9dcba1f8e051ea8cbcfab30272df1ecc52eb0a733b6e5028fbe5"
   }
  ]
 }

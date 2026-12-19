@@ -1409,7 +1409,7 @@
       capLines(doc.splitTextToSize(p.name, PW - 2 * M - 40), 2, PW - 2 * M - 40).forEach(l => { doc.text(l, PW / 2, y - 4, { align: 'center' }); y += 24; });
     }
     y += 20;
-    const rows = [['Client', p.client || '—'], ['Project', p.name], ['Date', fmtDate(p.date)], ['Address', p.address || (p.clientType === 'existing' ? 'Existing client' : '—')], ['Surveyed by', p.surveyor], ['Items surveyed', String(measuredCount)]];
+    const rows = [['Client', p.client || '—'], ['Project', p.name], ['Date', fmtDate(p.date)], ['Address', p.address || (p.clientType === 'existing' ? 'Existing Client' : '—')], ['Surveyed by', p.surveyor], ['Items surveyed', String(measuredCount)]];
     rows.forEach(([k, v]) => {
       if (y > PH - 100) { footer(); doc.addPage(); y = 70; }
       doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...gray); doc.text(k.toUpperCase(), 130, y);
