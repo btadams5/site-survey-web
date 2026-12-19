@@ -385,7 +385,8 @@
   function renderSignType(v) {
     const t = S.signTypes.find(x => x.id === v.id); if (!t) return C.go({ name: 'signTypes' });
     C.setTop('Sign Types', true, false);
-    const pics = (t.drawings || [t.id]).map(d => ({ svg: drawing(d) })).concat(t.photos.map(src => ({ img: src })));
+    // drawings show on the Sign Types tiles; inside a category show real job photos (drawing only if none yet)
+    const pics = t.photos.length ? t.photos.map(src => ({ img: src })) : (t.drawings || [t.id]).map(d => ({ svg: drawing(d) }));
     C.app.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h1 style="margin:0">' + esc(t.name) + '</h1>' +
       '<button class="btn btn-primary" id="present">▶ Present</button></div>' +
       '<p class="prod-blurb">' + esc(t.blurb) + '</p>' +
