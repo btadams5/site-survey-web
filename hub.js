@@ -57,7 +57,7 @@
     const tiles = [
       { id: 'owner', ico: '🔒', name: 'Owner', sub: 'Code Library · Pricing' },
       { id: 'sales', ico: '💼', name: 'Sales', sub: 'Products · One-Sheets' },
-      { id: 'install', ico: '🛠️', name: 'Installation', sub: 'Site surveys · Sign Codes' },
+      { id: 'install', ico: '🛠️', name: 'Installation', sub: 'Site Surveys · Sign Codes' },
       { id: 'production', ico: '🏭', name: 'Production', sub: 'Materials · Art Specs · ADA' },
     ];
     C.app.innerHTML = '<div class="hub-home">' + tiles.map(t =>
