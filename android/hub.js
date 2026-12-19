@@ -550,12 +550,14 @@
   }
   function renderSpec(v) {
     const a = P.artSpecs[v.i]; if (!a) return C.go({ name: 'specs' });
+    const pages = a.pages || [a.img];
     C.setTop('Art Specs', true, false);
     C.app.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px"><h1 style="margin:0">' + esc(a.name) + '</h1>' +
-      (a.pdf ? '<button class="btn" id="emailPdf">✉ Email PDF</button>' : '') + '</div><div class="spec-wrap"><div class="card"><table class="calc-tbl spec-tbl">' +
-      a.rows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>').join('') + '</table></div>' +
-      '<button class="card spec-img" id="specImg"><img src="' + a.img + '" alt="Template"></button></div>';
-    C.$('#specImg').onclick = () => Presenter.show((a.pages || [a.img]).map(src => ({ img: src, page: true })), 0);
+      (a.pdf ? '<button class="btn" id="emailPdf">✉ Email PDF</button>' : '') + '</div>' +
+      '<div class="spec-pages">' + pages.map((src, k) => '<button class="card spec-img" data-k="' + k + '"><img src="' + src + '" alt="Page ' + (k + 1) + '"></button>').join('') + '</div>' +
+      '<div class="card"><table class="calc-tbl spec-tbl">' +
+      a.rows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>').join('') + '</table></div>';
+    C.app.querySelectorAll('.spec-img').forEach(b => b.onclick = () => Presenter.show(pages.map(src => ({ img: src, page: true })), +b.dataset.k));
     const eb = C.$('#emailPdf'); if (eb) eb.onclick = () => emailOneSheet({ name: a.name, pdf: a.pdf, file: a.file,
       subject: a.subject || ('Signarama Belle Meade – ' + a.name + ' Art Specs'),
       body: a.body || 'Hi,\n\nAttached are the artwork specs and template for the ' + a.name + '. Please set your file up to these sizes (bleed, safe area and finished size), and let us know if you have any questions.\n\n' }, eb);

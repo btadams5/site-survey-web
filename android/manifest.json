@@ -1,5 +1,5 @@
 {
- "version": 30,
+ "version": 31,
  "minApp": 17,
  "files": [
   {
@@ -74,8 +74,8 @@
   },
   {
    "name": "data-production.js",
-   "size": 10623,
-   "sha256": "1b834307d909218012ce81598dd9154bb99491872f7484aefb15467eae1cdfec"
+   "size": 10605,
+   "sha256": "87e5a7b497e5c68da9a448bfe57153dadd8e914b966ace3b6cc9548138e56385"
   },
   {
    "name": "data-sales.js",
@@ -134,13 +134,13 @@
   },
   {
    "name": "hub.css",
-   "size": 11776,
-   "sha256": "5245f06c4e8f563190c5911e61bed7d949d2070799431ff3fb43a2af06662874"
+   "size": 12060,
+   "sha256": "d4c746a53a98abefc78e5adbdb0ac815904e0b7ff55ab690b9abd5afca2a7da5"
   },
   {
    "name": "hub.js",
-   "size": 56128,
-   "sha256": "a31bb381451855888404cb44c9b3cc25ca3ed6732307d3a6da3422922a2da728"
+   "size": 56268,
+   "sha256": "3c54bc620694958d23bd581266f26b66642e183548805081009e6fbb11091f39"
   },
   {
    "name": "index.html",
@@ -655,7 +655,7 @@
   {
    "name": "version.json",
    "size": 15,
-   "sha256": "a4cef5d42e82f432decbad8a9e2d5570f3c77738e27582bc1e0d4c7d1daa94aa"
+   "sha256": "2fd4f6301825ba49e76d251fa01f9b0bd1f234809925efe6dd639d6aacb8db36"
   },
   {
    "name": "win-1.jpg",
