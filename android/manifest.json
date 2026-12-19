@@ -1,5 +1,5 @@
 {
- "version": 11,
+ "version": 12,
  "minApp": 17,
  "files": [
   {
@@ -49,8 +49,8 @@
   },
   {
    "name": "data-sales.js",
-   "size": 11051,
-   "sha256": "78fb37fdad597f561ff6a6fdf9d48dfc260f84e263cb3dbb6ba72e8bd7ccaedc"
+   "size": 11503,
+   "sha256": "56947a8d2b0ead8f42e0ea7080f6af1499943ec02f03e6d24fb93b6bd39c4c9c"
   },
   {
    "name": "dim-1.jpg",
@@ -99,8 +99,8 @@
   },
   {
    "name": "hub.js",
-   "size": 50087,
-   "sha256": "c0c998fb1fed6f25d8e586df34e88ae53be6447b2a5876f8312e8fd076c5f2bb"
+   "size": 53025,
+   "sha256": "45b07a7edf08830df11ce985f7d8deb4501bb390bf0fd391f7c7ff5fb38eb991"
   },
   {
    "name": "index.html",
@@ -193,6 +193,26 @@
    "sha256": "1a6353fafb72b2233a0293f22bea957b5a213143c73e020de023bffac47cda54"
   },
   {
+   "name": "os-multifamily.pdf",
+   "size": 97020,
+   "sha256": "b3aeb2a4a921ee6f6066093d43b67a1f2011f696494ae53c7eff6392b2c458af"
+  },
+  {
+   "name": "os-publicschools-1.jpg",
+   "size": 233871,
+   "sha256": "2c635bcca8d8ac02ebbb574c434fc2fe84d4e53f713139c49bba1c5b7f306ca9"
+  },
+  {
+   "name": "os-publicschools-2.jpg",
+   "size": 198842,
+   "sha256": "9fde1ef61cab5ab2315668be7c55f491757c68d9cf0bc5e525847c018f9d8526"
+  },
+  {
+   "name": "os-publicschools.pdf",
+   "size": 270077,
+   "sha256": "f5f3df183be8d9660bec6c779fc4d6e17f376ca88df4c8995fc3f68177f1ea3e"
+  },
+  {
    "name": "os-schools-1.jpg",
    "size": 264912,
    "sha256": "a4020311b6997ddcc379ab5873863cf377439fe5a0109a0fed684c041781ff1e"
@@ -203,9 +223,19 @@
    "sha256": "8060c4b35e144435120da6f8f3b2a40649881fe12ace10d5cf202ebc2ab29099"
   },
   {
+   "name": "os-schools.pdf",
+   "size": 95567,
+   "sha256": "6d714daa0030d00977b16b155493de78920a34c85722ef7b8e84f3d0ef153486"
+  },
+  {
    "name": "os-sidewalk-1.jpg",
    "size": 297913,
    "sha256": "7fa5dd74b9a1632132127dc90c378fa5588092a18f4c4365498a1ff8975215b7"
+  },
+  {
+   "name": "os-sidewalk.pdf",
+   "size": 989994,
+   "sha256": "e26391d83f376c51696a16052873c90863ad2af2884fa266f7ac2a327d6b9a4a"
   },
   {
    "name": "owner.enc.js",
@@ -385,7 +415,7 @@
   {
    "name": "version.json",
    "size": 15,
-   "sha256": "d908b7eaf341df1b30c26ea5bd31c6deeffa340f8e267889c3f4d54f1a81bc61"
+   "sha256": "16a02c65d067da7f2fc07a92423f77ff26bfcb6a00c1f0b9f1e13db6b9022a6e"
   }
  ]
 }

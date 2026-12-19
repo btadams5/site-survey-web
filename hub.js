@@ -397,9 +397,53 @@
     C.$('#present').onclick = () => Presenter.show(slides, 0);
   }
 
+  // Opens the device's email app with the one-sheet PDF attached (works offline: the PDFs ship with the app).
+  async function emailOneSheet(o, btn) {
+    const fname = o.file || (o.name + '.pdf');
+    const subject = 'Signarama Belle Meade – ' + o.name + ' Signage';
+    const body = 'Hi,\n\nAttached is our ' + o.name + ' signage overview. I\'d be glad to walk your property and put together a plan.\n\n' +
+      'Signarama Belle Meade\n(615) 891-1012\nwww.signarama-bellemeade.com\n95 White Bridge Pk., Suite 104, Nashville, TN 37205';
+    const label = btn.textContent; btn.disabled = true; btn.textContent = 'Preparing…';
+    try {
+      const buf = await (await fetch(o.pdf)).arrayBuffer();
+      const B = C.Bridge;
+      if (B && B.stageChunk && (B.emailPdfStaged || B.savePdfStaged)) {
+        const job = 'mail' + Date.now();
+        const bytes = new Uint8Array(buf), step = 192 * 1024;   // multiple of 3 so each piece is valid base64
+        for (let i = 0, k = 0; i < bytes.length; i += step) {
+          let bin = ''; const part = bytes.subarray(i, i + step);
+          for (let j = 0; j < part.length; j += 8192) bin += String.fromCharCode.apply(null, part.subarray(j, j + 8192));
+          const err = B.stageChunk(job, 0, fname, 'application/pdf', 'b64', btoa(bin));
+          if (err) { B.stageDiscard(job); throw new Error(err); }
+        }
+        if (B.emailPdfStaged) {
+          const err = B.emailPdfStaged(job, fname, subject, body);
+          if (err) throw new Error(err);
+        } else {
+          // Older installed app: save the PDF; its dialog has a Share / Email button.
+          C.toast(B.savePdfStaged(job, fname) + ' Tap Share / Email. (Update the app for one-tap email.)');
+        }
+        return;
+      }
+      const file = new File([buf], fname, { type: 'application/pdf' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: subject, text: body }); }
+        catch (e) { if (e.name !== 'AbortError') throw e; }
+        return;
+      }
+      // Computer or older browser: download the PDF, then open a new email to attach it to.
+      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = fname;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      location.href = 'mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+      C.toast('PDF downloaded. Attach it to the email that just opened.');
+    } catch (e) {
+      C.toast('Could not email the PDF: ' + e.message);
+    } finally { btn.disabled = false; btn.textContent = label; }
+  }
+
   function renderOneSheets() {
     C.setTop('Industry One-Sheets', true, false);
-    C.app.innerHTML = head('Industry One-Sheets', 'Tap one to view, then Present to show it full screen.') +
+    C.app.innerHTML = head('Industry One-Sheets', 'Tap one to view, Present it full screen, or email it as a PDF.') +
       '<div class="prod-grid">' + S.oneSheets.map(o => '<button class="prod-card" data-id="' + o.id + '"><div class="prod-img sheet"><img src="' + o.pages[0] + '" alt="" loading="lazy"></div>' +
         '<div class="prod-name">' + esc(o.name) + '</div><div class="prod-where">' + o.pages.length + ' page' + (o.pages.length > 1 ? 's' : '') + '</div></button>').join('') + '</div>';
     C.app.querySelectorAll('.prod-card').forEach(b => b.onclick = () => C.go({ name: 'oneSheet', id: b.dataset.id }));
@@ -407,12 +451,13 @@
   function renderOneSheet(v) {
     const o = S.oneSheets.find(x => x.id === v.id); if (!o) return C.go({ name: 'oneSheets' });
     C.setTop(o.name, true, false);
-    C.app.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px"><h1 style="margin:0">' + esc(o.name) + '</h1>' +
-      '<button class="btn btn-primary" id="present">▶ Present</button></div>' +
+    C.app.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px"><h1 style="margin:0">' + esc(o.name) + '</h1>' +
+      '<div class="row" style="gap:8px">' + (o.pdf ? '<button class="btn" id="emailPdf">✉ Email PDF</button>' : '') + '<button class="btn btn-primary" id="present">▶ Present</button></div></div>' +
       '<div class="sheet-pages">' + o.pages.map((p, i) => '<button class="sheet-page" data-i="' + i + '"><img src="' + p + '" alt="Page ' + (i + 1) + '"></button>').join('') + '</div>';
     const slides = o.pages.map(p => ({ img: p, page: true }));
     C.app.querySelectorAll('.sheet-page').forEach(b => b.onclick = () => Presenter.show(slides, +b.dataset.i));
     C.$('#present').onclick = () => Presenter.show(slides, 0);
+    const eb = C.$('#emailPdf'); if (eb) eb.onclick = () => emailOneSheet(o, eb);
   }
 
   // =====================================================================

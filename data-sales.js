@@ -85,8 +85,9 @@ window.SALES_DATA = {
   ],
 
   oneSheets: [
-    { id: 'multifamily', name: 'Multifamily Communities', pages: ['os-multifamily-1.jpg', 'os-multifamily-2.jpg'] },
-    { id: 'schools', name: 'Private Schools', pages: ['os-schools-1.jpg', 'os-schools-2.jpg'] },
-    { id: 'sidewalk', name: 'Sidewalk Activation', pages: ['os-sidewalk-1.jpg'] },
+    { id: 'multifamily', name: 'Multifamily Communities', pages: ['os-multifamily-1.jpg', 'os-multifamily-2.jpg'], pdf: 'os-multifamily.pdf', file: 'Signarama Belle Meade - Multifamily Signage.pdf' },
+    { id: 'schools', name: 'Private Schools', pages: ['os-schools-1.jpg', 'os-schools-2.jpg'], pdf: 'os-schools.pdf', file: 'Signarama Belle Meade - Private Schools Signage.pdf' },
+    { id: 'publicschools', name: 'Public Schools', pages: ['os-publicschools-1.jpg', 'os-publicschools-2.jpg'], pdf: 'os-publicschools.pdf', file: 'Signarama Belle Meade - Public Schools Signage.pdf' },
+    { id: 'sidewalk', name: 'Sidewalk Activation', pages: ['os-sidewalk-1.jpg'], pdf: 'os-sidewalk.pdf', file: 'Signarama Belle Meade - Sidewalk Activation.pdf' },
   ],
 };
