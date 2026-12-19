@@ -1,5 +1,5 @@
 {
- "version": 18,
+ "version": 19,
  "minApp": 17,
  "files": [
   {
@@ -49,13 +49,18 @@
   },
   {
    "name": "data-sales.js",
-   "size": 14682,
-   "sha256": "2a444e13dc6531d6f9428ae55c1c39e1e8b49a774443cda99273c76a6b7efc28"
+   "size": 14696,
+   "sha256": "15c16813cc69bace8f59ec85e315bd5778a28287545a8c617be002a40d4007ba"
   },
   {
    "name": "dim-1.jpg",
    "size": 277229,
    "sha256": "85312abc655c819255d59e4f5b20e618ec2b79c086ec61ac3079a73925990f23"
+  },
+  {
+   "name": "dim-10.jpg",
+   "size": 236270,
+   "sha256": "a2e13a0bb0d4ecb7c75d278ac033415515f1375116247e02f66e062841ffb030"
   },
   {
    "name": "dim-2.jpg",
@@ -600,7 +605,7 @@
   {
    "name": "version.json",
    "size": 15,
-   "sha256": "97d74090b0ef289d4a083bc8f89367cc3df55cf453657f7a7c02988a1801fc79"
+   "sha256": "8fd231df3cf2cc0344a3bc97a8f6ebeba1419c5e25e3eca8af5f94d74bd9c2cc"
   },
   {
    "name": "win-1.jpg",
