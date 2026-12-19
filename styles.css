@@ -168,3 +168,11 @@ h2.step{font-size:16px;color:#AF1E2D;text-transform:none;margin:18px 0 10px;bord
 .help-sec p{line-height:1.55}
 
 .bk-live{color:#8a6d00;font-weight:700}.bk-done{color:var(--ok);font-weight:700}.bk-err{color:var(--red);font-weight:700}
+
+fieldset.ctype{border:0;padding:0;margin:0 0 18px}
+fieldset.ctype legend{font-weight:700;margin-bottom:8px}
+fieldset.ctype legend .req{color:var(--red)}
+.ctype-opt{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 18px;margin:0 10px 8px 0;border:2px solid #d0d0d0;border-radius:12px;font-weight:700;font-size:17px;cursor:pointer;background:#fff}
+.ctype-opt input{width:22px;height:22px;accent-color:var(--red);margin:0}
+.ctype-opt:has(input:checked){border-color:var(--red);background:#fdf2f3}
+[hidden]{display:none!important}

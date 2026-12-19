@@ -1,11 +1,11 @@
 {
- "version": 12,
+ "version": 13,
  "minApp": 17,
  "files": [
   {
    "name": "app.js",
-   "size": 123516,
-   "sha256": "3409229a1e93f25cb164fd42b5e1eb417ae89276de3203459e674350d8f46dfb"
+   "size": 125064,
+   "sha256": "f7079d6c9c1dd02f710d4fb87cf0bfb9fdf43f716b024c5375aeb055891b044c"
   },
   {
    "name": "chan-1.jpg",
@@ -49,8 +49,8 @@
   },
   {
    "name": "data-sales.js",
-   "size": 11503,
-   "sha256": "56947a8d2b0ead8f42e0ea7080f6af1499943ec02f03e6d24fb93b6bd39c4c9c"
+   "size": 13528,
+   "sha256": "fb5eab0015ecddd91072d362e9cecda319a9b132081827bec973e8da17822bd3"
   },
   {
    "name": "dim-1.jpg",
@@ -99,8 +99,8 @@
   },
   {
    "name": "hub.js",
-   "size": 53025,
-   "sha256": "45b07a7edf08830df11ce985f7d8deb4501bb390bf0fd391f7c7ff5fb38eb991"
+   "size": 53047,
+   "sha256": "f75603750c0ade85663c8b478a7a7323998b3c4cf47deb3d2d749eae3618bd4d"
   },
   {
    "name": "index.html",
@@ -183,6 +183,96 @@
    "sha256": "e45a9ce9b243d025957af9681d17476b179a74adf335e0967bf9da53e77f3d18"
   },
   {
+   "name": "os-churches-1.jpg",
+   "size": 202658,
+   "sha256": "ff86259fe994768fd55da1575027c17b0ca47deedfdbde5028480f6bb5269f54"
+  },
+  {
+   "name": "os-churches-2.jpg",
+   "size": 166652,
+   "sha256": "26493bc5f14192979dd97f2a2401cec41f138c09004b3afd349fbf3c26e1d384"
+  },
+  {
+   "name": "os-churches.pdf",
+   "size": 268316,
+   "sha256": "4a5c218b47518574303562d38cac3d7388e5e37a4cdc757b1f62cec77fe68604"
+  },
+  {
+   "name": "os-colleges-1.jpg",
+   "size": 204215,
+   "sha256": "0ada1d84985febd35f83b6ebff35d050d6b825f2ba531d02e48a870f844d53cd"
+  },
+  {
+   "name": "os-colleges-2.jpg",
+   "size": 169725,
+   "sha256": "442a6e092ffa6f2c4fe5da979682cd4b0d3887247b2a648176bdf8d72db05413"
+  },
+  {
+   "name": "os-colleges.pdf",
+   "size": 268303,
+   "sha256": "cfcca32ea09121356aa376b882a5baaacd3a4d0058938dcf8b06b0e5f57e313d"
+  },
+  {
+   "name": "os-contractors-1.jpg",
+   "size": 197102,
+   "sha256": "5262405491f15ea2751cabe379cc7ee561c7ea2369e0f4151fffa0fd52708b4e"
+  },
+  {
+   "name": "os-contractors-2.jpg",
+   "size": 171306,
+   "sha256": "4b32de620aa977d972bd7f8fef620201f0e72d925a8a10fa5966f62ea29a33b1"
+  },
+  {
+   "name": "os-contractors.pdf",
+   "size": 268537,
+   "sha256": "14d72094fe1cfcb3a27dd8118c66fd5d7ad19cf56575f6e537cc6bd0d404a04d"
+  },
+  {
+   "name": "os-homebuilders-1.jpg",
+   "size": 183161,
+   "sha256": "2e7504dc54f736f9dfdbeaea3a9793de7ea1e2bd95fcf4f12cdfa128909e9ea2"
+  },
+  {
+   "name": "os-homebuilders-2.jpg",
+   "size": 164159,
+   "sha256": "6c63828c6a930923625ed49f8dd7f11a7efc3dd305d82bcba2d11097e2134228"
+  },
+  {
+   "name": "os-homebuilders.pdf",
+   "size": 266986,
+   "sha256": "11557e02bb81f181d6aba3bcb68c97f9370f5acb0aa1de5e6d49f2c211319f9e"
+  },
+  {
+   "name": "os-hotels-1.jpg",
+   "size": 215018,
+   "sha256": "54cfb545aecfd6a23e4dbd39200b13be9434563b10da0f8733d479a382b26ca0"
+  },
+  {
+   "name": "os-hotels-2.jpg",
+   "size": 174641,
+   "sha256": "27af1c6931c141920cb37474c74cdd1e2c952ad56c1be484f354a604b14b0025"
+  },
+  {
+   "name": "os-hotels.pdf",
+   "size": 268007,
+   "sha256": "0d1e1f403b24b3755f3edf6232183dcbf9a77b1fecde457aa8d1def101ad5669"
+  },
+  {
+   "name": "os-medical-1.jpg",
+   "size": 198642,
+   "sha256": "68f3a83a3e4bf5ce2497359e7be37d1a20215a80fa08a2561bdfbc3e45c4f158"
+  },
+  {
+   "name": "os-medical-2.jpg",
+   "size": 165847,
+   "sha256": "ae888447b6177b50b9bf24c63e8a5fd97935bb92ceb0410796e85706bdda553e"
+  },
+  {
+   "name": "os-medical.pdf",
+   "size": 268039,
+   "sha256": "aa9700f7f8c8a672ade6aad7231bb25b8ded75fe072258e1ce3303f912669806"
+  },
+  {
    "name": "os-multifamily-1.jpg",
    "size": 284189,
    "sha256": "77b55e55e5ac2d2c5cf8bdba73276fcb216b2d18cfd5d88f0a8506c70101fde9"
@@ -198,6 +288,21 @@
    "sha256": "b3aeb2a4a921ee6f6066093d43b67a1f2011f696494ae53c7eff6392b2c458af"
   },
   {
+   "name": "os-propmgmt-1.jpg",
+   "size": 241824,
+   "sha256": "a544e585dc380d5f72c5c3b5ee1a925f94fd57592150704dfb7d68bdab6a4acf"
+  },
+  {
+   "name": "os-propmgmt-2.jpg",
+   "size": 187824,
+   "sha256": "d21b0f0a7cd8d63d560236a5ec0856440f6fc221eb545718a54075c69e9eedbd"
+  },
+  {
+   "name": "os-propmgmt.pdf",
+   "size": 269995,
+   "sha256": "202c470610e6050826f7bdc77d98e63eb4a68c6970c501e8629a8fc755700344"
+  },
+  {
    "name": "os-publicschools-1.jpg",
    "size": 233871,
    "sha256": "2c635bcca8d8ac02ebbb574c434fc2fe84d4e53f713139c49bba1c5b7f306ca9"
@@ -211,6 +316,36 @@
    "name": "os-publicschools.pdf",
    "size": 270077,
    "sha256": "f5f3df183be8d9660bec6c779fc4d6e17f376ca88df4c8995fc3f68177f1ea3e"
+  },
+  {
+   "name": "os-restaurants-1.jpg",
+   "size": 193206,
+   "sha256": "7e240d0d5274a0d4e60cc606f2ba853b04450bf367dd831b3a798c36ae045a27"
+  },
+  {
+   "name": "os-restaurants-2.jpg",
+   "size": 159927,
+   "sha256": "ffb8527d92a8ca41753b5419560932a288321cf378cc40cde66fb41117d47e35"
+  },
+  {
+   "name": "os-restaurants.pdf",
+   "size": 267437,
+   "sha256": "27de89954220a7b8a5704713fcee7a6d95b5eb382a9b1904238236e0dfa9daac"
+  },
+  {
+   "name": "os-retail-1.jpg",
+   "size": 188620,
+   "sha256": "b0630334d2b0279f9313f0cdd38180baccb7ada20c4c6cbeb041ccd62544ebd0"
+  },
+  {
+   "name": "os-retail-2.jpg",
+   "size": 165135,
+   "sha256": "7d3e4cd17e4e28b0e58353f602d03c138a350c752e59f353fcbd571eb7e0e2a1"
+  },
+  {
+   "name": "os-retail.pdf",
+   "size": 267680,
+   "sha256": "231720b0427e95950cf5c5dff82f398713950f415734621959c0c099c4f6ebc1"
   },
   {
    "name": "os-schools-1.jpg",
@@ -236,6 +371,21 @@
    "name": "os-sidewalk.pdf",
    "size": 989994,
    "sha256": "e26391d83f376c51696a16052873c90863ad2af2884fa266f7ac2a327d6b9a4a"
+  },
+  {
+   "name": "os-venues-1.jpg",
+   "size": 192635,
+   "sha256": "4f724e3fbe45f283be0c9e520ef264f984bca50943f2779cff9d57142139039b"
+  },
+  {
+   "name": "os-venues-2.jpg",
+   "size": 165406,
+   "sha256": "df02ebfdecab6c67f5948031016b1dcc4cd8bc6223ccb0d151c93dd952f9ced1"
+  },
+  {
+   "name": "os-venues.pdf",
+   "size": 267703,
+   "sha256": "816e364cbfc2fe5d2129b3c185aa43285fc1a0cf89a6dfbed40a0753e2c1b68a"
   },
   {
    "name": "owner.enc.js",
@@ -409,13 +559,13 @@
   },
   {
    "name": "styles.css",
-   "size": 11936,
-   "sha256": "894056bac274c32984a7a89377f6ec0a2c3ac1bce10dcfe628fb6abb662f6661"
+   "size": 12488,
+   "sha256": "1c8573839f8ae115d94562f7bc55642d033271c4bf9307c2ee035e1855234e7b"
   },
   {
    "name": "version.json",
    "size": 15,
-   "sha256": "16a02c65d067da7f2fc07a92423f77ff26bfcb6a00c1f0b9f1e13db6b9022a6e"
+   "sha256": "5b983068f30f0ec96fd971e27cf5eb72efed9be015a5384e84feb7e7d49c9139"
   }
  ]
 }

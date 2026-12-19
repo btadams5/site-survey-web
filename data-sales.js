@@ -86,8 +86,18 @@ window.SALES_DATA = {
 
   oneSheets: [
     { id: 'multifamily', name: 'Multifamily Communities', pages: ['os-multifamily-1.jpg', 'os-multifamily-2.jpg'], pdf: 'os-multifamily.pdf', file: 'Signarama Belle Meade - Multifamily Signage.pdf' },
+    { id: 'propmgmt', name: 'Property Management', pages: ['os-propmgmt-1.jpg', 'os-propmgmt-2.jpg'], pdf: 'os-propmgmt.pdf', file: 'Signarama Belle Meade - Property Management Signage.pdf' },
+    { id: 'hotels', name: 'Hotels & Hospitality', pages: ['os-hotels-1.jpg', 'os-hotels-2.jpg'], pdf: 'os-hotels.pdf', file: 'Signarama Belle Meade - Hotels and Hospitality Signage.pdf' },
+    { id: 'contractors', name: 'Contractors & Developers', pages: ['os-contractors-1.jpg', 'os-contractors-2.jpg'], pdf: 'os-contractors.pdf', file: 'Signarama Belle Meade - Contractors and Developers Signage.pdf' },
+    { id: 'retail', name: 'Shopping Centers & Retail', pages: ['os-retail-1.jpg', 'os-retail-2.jpg'], pdf: 'os-retail.pdf', file: 'Signarama Belle Meade - Shopping Centers and Retail Signage.pdf' },
+    { id: 'medical', name: 'Medical & Dental Offices', pages: ['os-medical-1.jpg', 'os-medical-2.jpg'], pdf: 'os-medical.pdf', file: 'Signarama Belle Meade - Medical and Dental Offices Signage.pdf' },
     { id: 'schools', name: 'Private Schools', pages: ['os-schools-1.jpg', 'os-schools-2.jpg'], pdf: 'os-schools.pdf', file: 'Signarama Belle Meade - Private Schools Signage.pdf' },
     { id: 'publicschools', name: 'Public Schools', pages: ['os-publicschools-1.jpg', 'os-publicschools-2.jpg'], pdf: 'os-publicschools.pdf', file: 'Signarama Belle Meade - Public Schools Signage.pdf' },
+    { id: 'colleges', name: 'Colleges & Universities', pages: ['os-colleges-1.jpg', 'os-colleges-2.jpg'], pdf: 'os-colleges.pdf', file: 'Signarama Belle Meade - Colleges and Universities Signage.pdf' },
+    { id: 'churches', name: 'Churches', pages: ['os-churches-1.jpg', 'os-churches-2.jpg'], pdf: 'os-churches.pdf', file: 'Signarama Belle Meade - Churches Signage.pdf' },
+    { id: 'restaurants', name: 'Restaurants, Bars & Breweries', pages: ['os-restaurants-1.jpg', 'os-restaurants-2.jpg'], pdf: 'os-restaurants.pdf', file: 'Signarama Belle Meade - Restaurants Bars and Breweries Signage.pdf' },
+    { id: 'venues', name: 'Music Venues & Events', pages: ['os-venues-1.jpg', 'os-venues-2.jpg'], pdf: 'os-venues.pdf', file: 'Signarama Belle Meade - Music Venues and Events Signage.pdf' },
+    { id: 'homebuilders', name: 'Home Builders & New Communities', pages: ['os-homebuilders-1.jpg', 'os-homebuilders-2.jpg'], pdf: 'os-homebuilders.pdf', file: 'Signarama Belle Meade - Home Builders and New Communities Signage.pdf' },
     { id: 'sidewalk', name: 'Sidewalk Activation', pages: ['os-sidewalk-1.jpg'], pdf: 'os-sidewalk.pdf', file: 'Signarama Belle Meade - Sidewalk Activation.pdf' },
   ],
 };

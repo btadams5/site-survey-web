@@ -343,7 +343,7 @@
     const items = [
       { ico: '🛍️', title: 'Standard Products', sub: S.productGroups.reduce((n, g) => n + g.items.length, 0) + ' products with photos. Present mode for clients.', go: () => C.go({ name: 'products' }) },
       { ico: '🏢', title: 'Sign Types', sub: 'Monument · Channel Letters · Lightboxes · Dimensional Letters', go: () => C.go({ name: 'signTypes' }) },
-      { ico: '📄', title: 'Industry One-Sheets', sub: S.oneSheets.map(o => o.name).join(' · '), go: () => C.go({ name: 'oneSheets' }) },
+      { ico: '📄', title: 'Industry One-Sheets', sub: S.oneSheets.length + ' industries · Present or email as a PDF', go: () => C.go({ name: 'oneSheets' }) },
       { ico: '🧱', title: 'Materials Guide', sub: 'Answer "what\'s it made of / how long will it last?"', go: () => C.go({ name: 'materials', from: 'sales' }) },
     ];
     C.app.innerHTML = head('Sales', 'Show clients in the field. No pricing appears anywhere in this section.') + menu(items);
