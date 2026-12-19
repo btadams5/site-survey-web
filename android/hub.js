@@ -533,9 +533,11 @@
   }
   function renderSpecs() {
     C.setTop('Art Specs & Templates', true, false);
+    const items = P.artSpecs.map((a, i) => ({ ico: /for clients/.test(a.name) ? '📘' : '📐', title: a.name.replace(/\s*\(for clients\)/, ''),
+      sub: /for clients/.test(a.name) ? 'Client guide · Email PDF' : 'Vendor template · Email PDF', go: () => C.go({ name: 'spec', i }) }));
     C.app.innerHTML = head('Art Specs & Templates', 'Our artwork guidelines and Canva export guide for clients, plus vendor templates (bleed, safe and finished sizes).') +
-      '<div class="prod-grid">' + P.artSpecs.map((a, i) => '<button class="prod-card" data-i="' + i + '"><div class="prod-img sheet"><img src="' + a.img + '" alt="" loading="lazy"></div><div class="prod-name">' + esc(a.name) + '</div></button>').join('') + '</div>';
-    C.app.querySelectorAll('.prod-card').forEach(b => b.onclick = () => C.go({ name: 'spec', i: +b.dataset.i }));
+      menu(items);
+    bindMenu(items);
   }
   function renderSpec(v) {
     const a = P.artSpecs[v.i]; if (!a) return C.go({ name: 'specs' });
