@@ -63,7 +63,7 @@ window.SALES_DATA = {
 
   // Sign-type galleries. The drawing always shows first; real job photos listed in "photos" are added after it.
   signTypes: [
-    { id: 'monument', name: 'Monument Signs', photos: ['mon-1.jpg', 'mon-2.jpg', 'mon-3.jpg', 'mon-4.jpg', 'mon-5.jpg', 'mon-6.jpg'],
+    { id: 'monument', name: 'Monument Signs', photos: ['mon-1.jpg', 'mon-2.jpg', 'mon-3.jpg', 'mon-4.jpg', 'mon-5.jpg', 'mon-6.jpg', 'mon-7.jpg', 'mon-8.jpg'],
       blurb: 'Ground-level signs on a solid base, often brick, stone, aluminum or HDU. They make a strong first impression for offices, communities, schools, churches and retail centers. They can be non-lit, externally lit or internally lit with routed faces.',
       ask: ['Lit or non-lit? Is power at the site?', 'Base material: masonry, aluminum cladding, or HDU?', 'Single or double-sided?', 'Address numbers on the base?', 'Which city? Setback and height rules vary (check the Sign Code Field Guide).'] },
     { id: 'channel', name: 'Channel Letters', photos: ['chan-1.jpg', 'chan-2.jpg', 'chan-3.jpg', 'chan-4.jpg', 'chan-5.jpg', 'chan-6.jpg'],
