@@ -1,21 +1,41 @@
 {
- "version": 1,
+ "version": 2,
  "minApp": 17,
  "files": [
   {
-   "name": "index.html",
-   "size": 789,
-   "sha256": "54137674d12fe36aadff89774f38982a6cd60dd29e0d03d9cf034564a36c58d9"
-  },
-  {
    "name": "app.js",
-   "size": 121919,
-   "sha256": "0fb13517a0c7d06507f6abf8b3f61c4194382a63bcb00871c3c09a3fd83dc773"
+   "size": 122451,
+   "sha256": "8eadbe42ddccfa29b1a1c848ce49a8a413218788edaafc48b06b69aff0ef70db"
   },
   {
-   "name": "styles.css",
-   "size": 11813,
-   "sha256": "7225c8dfea60c35e0ffb3ace29936d09192e41bdd867080dfa0064cfb7c6cfa2"
+   "name": "data-codes.js",
+   "size": 30357,
+   "sha256": "3726435801256efb468ed3f614f06aaacd1bf7b52a5dfc32a1e7015c37dbc5d1"
+  },
+  {
+   "name": "data-production.js",
+   "size": 8153,
+   "sha256": "2365ea1342e9677bc6c5b10de876ebe46ac77929a8e0237102fae464c0dab38c"
+  },
+  {
+   "name": "data-sales.js",
+   "size": 9061,
+   "sha256": "01b5976d083f16e9c653549ebf31705d18a217a16f34dc8e40212a9a71ddd529"
+  },
+  {
+   "name": "hub.css",
+   "size": 10803,
+   "sha256": "55499295beb7d83a8fcbb00d2cf170a393fdbb7a5db0df9012335e564a6df472"
+  },
+  {
+   "name": "hub.js",
+   "size": 46114,
+   "sha256": "ab9bd1592c7158fa002de4226022d94a594d98d710be1c79cf4a1c85ce00e8a5"
+  },
+  {
+   "name": "index.html",
+   "size": 1009,
+   "sha256": "69d02c70fc3c13adf233c0e00109fd44b62048b74f96286a4dcf3014506e767c"
   },
   {
    "name": "jspdf.umd.min.js",
@@ -28,9 +48,179 @@
    "sha256": "84bf5c3080dab100c76639e6ad6a4dbbc8e93253c16b0c72f26c6713696ef9ef"
   },
   {
+   "name": "os-multifamily-1.jpg",
+   "size": 284189,
+   "sha256": "77b55e55e5ac2d2c5cf8bdba73276fcb216b2d18cfd5d88f0a8506c70101fde9"
+  },
+  {
+   "name": "os-multifamily-2.jpg",
+   "size": 238235,
+   "sha256": "1a6353fafb72b2233a0293f22bea957b5a213143c73e020de023bffac47cda54"
+  },
+  {
+   "name": "os-schools-1.jpg",
+   "size": 264912,
+   "sha256": "a4020311b6997ddcc379ab5873863cf377439fe5a0109a0fed684c041781ff1e"
+  },
+  {
+   "name": "os-schools-2.jpg",
+   "size": 226062,
+   "sha256": "8060c4b35e144435120da6f8f3b2a40649881fe12ace10d5cf202ebc2ab29099"
+  },
+  {
+   "name": "os-sidewalk-1.jpg",
+   "size": 297913,
+   "sha256": "7fa5dd74b9a1632132127dc90c378fa5588092a18f4c4365498a1ff8975215b7"
+  },
+  {
+   "name": "owner.enc.js",
+   "size": 15647,
+   "sha256": "5e6a8d1d9ebb70fef697da390fcca2db6c221cfd09ded2e39e2d20fdad4db3f5"
+  },
+  {
+   "name": "prod-10ft-seg-fabric-display.jpg",
+   "size": 27964,
+   "sha256": "a0d6d463abfb33644cdbc9b66fdb887f624e07306b7b0c4742ef76309d4a82bf"
+  },
+  {
+   "name": "prod-3ft-seg-fabric-display.jpg",
+   "size": 18089,
+   "sha256": "cd9635fbe684901c3bff5a725233ba0be705a20ffd7440b61560afc5b314d085"
+  },
+  {
+   "name": "prod-3x65-seg-backlit-floor-display.jpg",
+   "size": 24506,
+   "sha256": "695b1c98736e9879e3c6e602d35c0225ead2e51e105d5f0370df59be3f187781"
+  },
+  {
+   "name": "prod-5w-x-8h-astra-wall-kit-illuminated.jpg",
+   "size": 23618,
+   "sha256": "1841a2a949d3c8733c16a93761301d8789a32820258488b71dccd92c2ca1df2d"
+  },
+  {
+   "name": "prod-8ft-seg-backlit-popup-display.jpg",
+   "size": 45083,
+   "sha256": "61023180e71e26723499eb31e6a425781d5eba0f4063f6d1383cb45913110243"
+  },
+  {
+   "name": "prod-deluxe-retractable.jpg",
+   "size": 19613,
+   "sha256": "c3f344f3d8cb0e9c2fc9ae24e573f93e077193906e9e771e7be642d9df848238"
+  },
+  {
+   "name": "prod-feather-angled-flag.jpg",
+   "size": 32713,
+   "sha256": "9ffc6f79e405b16df21a7f168f97f677cefbd4ef740e18ede15323ad7426f29b"
+  },
+  {
+   "name": "prod-feather-convex-flag.jpg",
+   "size": 26879,
+   "sha256": "488395c733660b2c0958593914e2c687d89d37ddd934b5cfb7df87433eb249f3"
+  },
+  {
+   "name": "prod-fitted-table-cloth.jpg",
+   "size": 16325,
+   "sha256": "70604526f2285396f6036fe9265c4d2569cd2298d20883cbf2fd86b2cccf9225"
+  },
+  {
+   "name": "prod-flex-steel-sidewalk-frame-24x36.jpg",
+   "size": 11670,
+   "sha256": "e372881e8c6268ba5bb5cfd9ea7e6759a1642387df78212b91d5b31216d9eab6"
+  },
+  {
+   "name": "prod-folding-metal-a-frame-24x18.jpg",
+   "size": 10621,
+   "sha256": "bb3c91a03575aabf8334551357e17f66f7cc2384d7522e66442fc885fc6349f4"
+  },
+  {
+   "name": "prod-real-estate-rider-sign.jpg",
+   "size": 33636,
+   "sha256": "6893d04ceb68fc66fddcaefeb80e4b17a96ac77c7f2f0ea78befadde62eefd45"
+  },
+  {
+   "name": "prod-real-estate-sign.jpg",
+   "size": 34359,
+   "sha256": "d6f5c0c92fc68f0352424dae943dcbd7ed8c7a338e61d0ea7740272a2e64c732"
+  },
+  {
+   "name": "prod-signacade-deluxe.jpg",
+   "size": 30589,
+   "sha256": "dd10b50fdadf0732860f4dafa19c402cae54c28457772a2a8d773ecb64dbf4d2"
+  },
+  {
+   "name": "prod-signacade-standard.jpg",
+   "size": 20156,
+   "sha256": "7062edd3f9378263a8067952eaef35c059ef18b7380889a0cc43081a62c00b7b"
+  },
+  {
+   "name": "prod-standard-retractable.jpg",
+   "size": 17835,
+   "sha256": "f578a3f1ec648337486726df17c5a04367a0461dc9d37cb900391d1ee4596615"
+  },
+  {
+   "name": "prod-standard-table-cloth.jpg",
+   "size": 21991,
+   "sha256": "55c935c2029e7af36be4f3e95a9dcd3444af47c8ba26c4b3bf2001fdd3c22f64"
+  },
+  {
+   "name": "prod-step-and-repeat-backdrop-10x8.jpg",
+   "size": 38907,
+   "sha256": "892674c4ada4ba9b7e1cb786174831f5efc42ef2be4391c7ac6d7f2ae42275fe"
+  },
+  {
+   "name": "prod-stretch-table-cloth.jpg",
+   "size": 12328,
+   "sha256": "12eec02d40720543cf0baf5debf5f5434e71c0ed4a3781b83ff42b7a49910dd3"
+  },
+  {
+   "name": "prod-tension-fabric-stand.jpg",
+   "size": 19479,
+   "sha256": "f6d634283c5d5544a3ee857644e23ef49a3fe148a8a3860a78d80416c4d9f309"
+  },
+  {
+   "name": "prod-windmaster.jpg",
+   "size": 26097,
+   "sha256": "c16ca72eb2e6719c24575b85d1ffaad44ae9ef66c06a7e6bcc36bc2d4e240339"
+  },
+  {
+   "name": "prod-x-stand.jpg",
+   "size": 23288,
+   "sha256": "c6ca3728b112b6b7034de8cc04e7f2c7c2bcec1770be708d8a2f15494e9d0781"
+  },
+  {
+   "name": "prod-yard-sign.jpg",
+   "size": 68540,
+   "sha256": "917ea5034dc7d3b5834eee638fc998610d2ffbabf04f37dbfa7f5fb311c73e56"
+  },
+  {
+   "name": "spec-astra.jpg",
+   "size": 84499,
+   "sha256": "672ce47308e62c895685640c6a7806a69e67a28e5fe6fe58a5722a0a76531d8c"
+  },
+  {
+   "name": "spec-deluxeglo.jpg",
+   "size": 81112,
+   "sha256": "18cec85d6d4ca27bb9569feaa2ab5709b4448e52493203c12e4ce744a368e1ce"
+  },
+  {
+   "name": "spec-seg3ft.jpg",
+   "size": 80450,
+   "sha256": "0157a0733b19e5d31b267904a893c0c29d48d212cc801869cd50a567b375872b"
+  },
+  {
+   "name": "spec-seg8ft.jpg",
+   "size": 178039,
+   "sha256": "42e0ebf742c28554eb11f591978275e1d58cb3c8cfd15f1d510abb4002306af7"
+  },
+  {
+   "name": "styles.css",
+   "size": 11813,
+   "sha256": "7225c8dfea60c35e0ffb3ace29936d09192e41bdd867080dfa0064cfb7c6cfa2"
+  },
+  {
    "name": "version.json",
-   "size": 17,
-   "sha256": "5f5f1aeb8de194071cf51a6a0d35a3742d2eae1205542e942de121dc21576fc4"
+   "size": 14,
+   "sha256": "0899eaeee76dcfdd3c97f3afd61ce31158e7b795a26f1568d83727897e6cee85"
   }
  ]
 }

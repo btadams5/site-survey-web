@@ -294,7 +294,8 @@
     if ($('#topMenu')) return closeTopMenu();
     const m = document.createElement('div');
     m.id = 'topMenu'; m.className = 'top-menu';
-    m.innerHTML = '<button data-go="home"' + (view.name === 'home' ? ' class="current"' : '') + '>📋 Site Surveys</button>' +
+    m.innerHTML = '<button data-go="hub"' + (view.name === 'hub' ? ' class="current"' : '') + '>🏠 Main Menu</button>' +
+      '<button data-go="home"' + (view.name === 'home' ? ' class="current"' : '') + '>📋 Site Surveys</button>' +
       '<button data-go="help"' + (view.name === 'help' ? ' class="current"' : '') + '>❓ Instructions</button>';
     document.body.appendChild(m);
     m.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { closeTopMenu(); if (view.name !== b.dataset.go) go({ name: b.dataset.go }); });
@@ -313,16 +314,20 @@
     if (v.name === 'parent') return renderParent(v.projectId, v.itemId);
     if (v.name === 'backup') return renderBackup();
     if (v.name === 'help') return renderHelp();
+    if (window.Hub) return window.Hub.render(v);
   }
   function parentOf(v) {
     if (v.name === 'item' || v.name === 'parent') return { name: 'project', id: v.projectId };
     if (v.name === 'projectForm' && v.id) return { name: 'project', id: v.id };
+    if (v.name === 'home') return { name: 'install' };
+    if (window.Hub && window.Hub.owns(v)) return window.Hub.parentOf(v);
     return { name: 'home' };
   }
   backBtn.addEventListener('click', () => goBack());
   function goBack() {
     if (modal.open.length) return true;           // ignore while a dialog is up
-    if (view.name === 'home') return false;
+    if (view.name === 'hub') return false;
+    if (window.Hub && window.Hub.handleBack && window.Hub.handleBack()) return true;
     go(parentOf(view)); return true;
   }
   // Called by the Android back button. Returns "true" if handled.
@@ -330,7 +335,7 @@
 
   // ---------- HOME ----------
   async function renderHome() {
-    setTop('Site Survey', false, true);
+    setTop('Site Survey', true, true);
     const projects = (await Store.allProjects()).sort((a, b) => b.created - a.created);
     const counts = {};
     for (const p of projects) counts[p.id] = (await Store.items(p.id)).length;
@@ -1958,9 +1963,10 @@
   // A newer version of these screens was downloaded in the background.
   window.onAppUpdateReady = (v) => {
     if (!(Bridge && Bridge.applyUpdate)) return;
-    if (view.name === 'home' && !modal.open.length && !document.querySelector('.busy')) Bridge.applyUpdate();
+    if ((view.name === 'hub' || view.name === 'home') && !modal.open.length && !document.querySelector('.busy')) Bridge.applyUpdate();
     else toast('App update downloaded. It will be used next time you open the app.', 5000);
   };
 
-  go({ name: 'home' }).then(() => { if (Bridge && Bridge.bootOk) Bridge.bootOk(); });
+  if (window.Hub) window.Hub.init({ go, setTop, esc, toast, modal, app, $, Bridge, get view() { return view; } });
+  go({ name: window.Hub ? 'hub' : 'home' }).then(() => { if (Bridge && Bridge.bootOk) Bridge.bootOk(); });
 })();
