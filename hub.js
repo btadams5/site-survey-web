@@ -120,7 +120,7 @@
       return;
     }
     C.setTop('Owner', true, false);
-    const LEN = 4;
+    const LEN = 7;
     let code = '';
     C.app.innerHTML = '<div class="card lock-card"><div class="lock-ico">🔒</div><h2>Owner only</h2>' +
       '<p class="sub">Enter the owner code.</p>' +

@@ -1,5 +1,5 @@
 {
- "version": 24,
+ "version": 25,
  "minApp": 17,
  "files": [
   {
@@ -110,7 +110,7 @@
   {
    "name": "hub.js",
    "size": 54555,
-   "sha256": "64179062ffb12576a1fab5e0da84ff4f982a58ae3af1cbecdd98b6ef996e55fb"
+   "sha256": "cbd3cfb7cdef4a1446a2017eb5ead1c270df42156d704a9460614a17b78e9946"
   },
   {
    "name": "index.html",
@@ -430,7 +430,7 @@
   {
    "name": "owner.enc.js",
    "size": 15647,
-   "sha256": "1353ee5fc1995e5f1efccc2ad58202dbb14b989273380f158a0224b8eacf9d1a"
+   "sha256": "206de05e788a51744cadb785e922d916e57728c72455c694a70819c42341a22b"
   },
   {
    "name": "prod-10ft-seg-fabric-display.jpg",
@@ -605,7 +605,7 @@
   {
    "name": "version.json",
    "size": 15,
-   "sha256": "3d9fa6522e49e9bd0c0c45458cbb2e9f5bbd9d8c6b5a2aba03cfc53a0115fed5"
+   "sha256": "21ebe43c9626f2434e320db59f66fd88e4284a348a838ec561e45b4fcbe0122c"
   },
   {
    "name": "win-1.jpg",
