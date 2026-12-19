@@ -533,7 +533,7 @@
   }
   function renderSpecs() {
     C.setTop('Art Specs & Templates', true, false);
-    C.app.innerHTML = head('Art Specs & Templates', 'Vendor templates (bleed, safe and finished sizes) and our Canva export guide for clients.') +
+    C.app.innerHTML = head('Art Specs & Templates', 'Our artwork guidelines and Canva export guide for clients, plus vendor templates (bleed, safe and finished sizes).') +
       '<div class="prod-grid">' + P.artSpecs.map((a, i) => '<button class="prod-card" data-i="' + i + '"><div class="prod-img sheet"><img src="' + a.img + '" alt="" loading="lazy"></div><div class="prod-name">' + esc(a.name) + '</div></button>').join('') + '</div>';
     C.app.querySelectorAll('.prod-card').forEach(b => b.onclick = () => C.go({ name: 'spec', i: +b.dataset.i }));
   }
