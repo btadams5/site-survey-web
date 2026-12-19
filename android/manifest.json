@@ -8,6 +8,36 @@
    "sha256": "8eadbe42ddccfa29b1a1c848ce49a8a413218788edaafc48b06b69aff0ef70db"
   },
   {
+   "name": "chan-1.jpg",
+   "size": 176447,
+   "sha256": "5631539f80d9e267f41c9a5556e24751b98496ba97f7cb81f43f0e7b17cde251"
+  },
+  {
+   "name": "chan-2.jpg",
+   "size": 245533,
+   "sha256": "5f1430ce94200d7766789df44ccf21e2a276a061226f415e8f9c7222c6023c69"
+  },
+  {
+   "name": "chan-3.jpg",
+   "size": 239446,
+   "sha256": "95dd47a0bda246a19ed8a50db474eb9d1e4c2ddeb19026c46c8e1e4c85b4105f"
+  },
+  {
+   "name": "chan-4.jpg",
+   "size": 223381,
+   "sha256": "dba5601b0456b9509f9bec4bfc33583841d62a602593b8f62358e0ea2ee23555"
+  },
+  {
+   "name": "chan-5.jpg",
+   "size": 221747,
+   "sha256": "43e14fa04c2b4418c468196d00dfbe9af07ca7c75e6b230c59a98c44b8d61bfb"
+  },
+  {
+   "name": "chan-6.jpg",
+   "size": 153140,
+   "sha256": "ae1789c4aab1e15527462a638020f8ecea0cb4f6a20c8315aa97c1d2f9771646"
+  },
+  {
    "name": "data-codes.js",
    "size": 30357,
    "sha256": "3726435801256efb468ed3f614f06aaacd1bf7b52a5dfc32a1e7015c37dbc5d1"
@@ -19,8 +49,8 @@
   },
   {
    "name": "data-sales.js",
-   "size": 9097,
-   "sha256": "f6ece9b8c49cc56837ddfd88e6022c4678d110dc709d3d727285471ab974fff9"
+   "size": 10101,
+   "sha256": "1d7d82c8488eeafe8890de43e394bcbfd2f71a0b814979a1425ea8d0968942f6"
   },
   {
    "name": "dim-1.jpg",
@@ -64,13 +94,13 @@
   },
   {
    "name": "hub.css",
-   "size": 10803,
-   "sha256": "55499295beb7d83a8fcbb00d2cf170a393fdbb7a5db0df9012335e564a6df472"
+   "size": 10885,
+   "sha256": "ee78df590b116f83f5ab1ccee77860bf051a8c43325e72991cfc2d91c0c14c06"
   },
   {
    "name": "hub.js",
-   "size": 46733,
-   "sha256": "f6f6039edc8cffc2055120b49ca7e775b045959549855a7e2c2d6af37fef7b50"
+   "size": 47748,
+   "sha256": "272e0857ba80a63b78bcc7aebd1c533c5ee80a28d201cfaf4f0238354d1d61fb"
   },
   {
    "name": "index.html",
@@ -86,6 +116,56 @@
    "name": "logo.png",
    "size": 216155,
    "sha256": "84bf5c3080dab100c76639e6ad6a4dbbc8e93253c16b0c72f26c6713696ef9ef"
+  },
+  {
+   "name": "mon-1.jpg",
+   "size": 385546,
+   "sha256": "59d9789fe65068f171d8e86afdf04b4f544337a4dd3c8258571efed5f4f145e9"
+  },
+  {
+   "name": "mon-2.jpg",
+   "size": 259424,
+   "sha256": "2e540e61c3933d229a2ec0c5bad03c599912887dbdf2635c72785398beea6455"
+  },
+  {
+   "name": "mon-3.jpg",
+   "size": 301474,
+   "sha256": "117be9f039455cde5c0c097733c31159d04584442aba128c5c4660fc7ff18332"
+  },
+  {
+   "name": "mon-4.jpg",
+   "size": 244603,
+   "sha256": "1a540ff7d152c3a37a2cf429e47ccf7630c29cb764d14a99df172300e01cb2d9"
+  },
+  {
+   "name": "mon-5.jpg",
+   "size": 437872,
+   "sha256": "91cc33e593422da19812df46e015a24830aecc550c5e37938ab47f9689bf67ef"
+  },
+  {
+   "name": "neon-1.jpg",
+   "size": 135001,
+   "sha256": "45f94463c6113999f5b0254b4f74ed5c18352fe5133f4cece8d6924302aca800"
+  },
+  {
+   "name": "neon-2.jpg",
+   "size": 191705,
+   "sha256": "8e9a75e6e0e2dcf22f4335ba01fe8bc6851d9a7ce8a0879efdfa8cddd5836668"
+  },
+  {
+   "name": "neon-3.jpg",
+   "size": 138197,
+   "sha256": "9035a81d5fd035102646c1442fbfe0e31ca32958d8b6c9d32584f64561ad1fbb"
+  },
+  {
+   "name": "neon-4.jpg",
+   "size": 105786,
+   "sha256": "8df921edbec701da781b99988c90043bc727c7521c59de729a39a59a717be58d"
+  },
+  {
+   "name": "neon-5.jpg",
+   "size": 205974,
+   "sha256": "e45a9ce9b243d025957af9681d17476b179a74adf335e0967bf9da53e77f3d18"
   },
   {
    "name": "os-multifamily-1.jpg",

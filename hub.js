@@ -359,7 +359,7 @@
   function renderSignTypes() {
     C.setTop('Sign Types', true, false);
     C.app.innerHTML = head('Sign Types', 'Permanent signage. Tap a type to see examples and what to ask the client.') +
-      '<div class="prod-grid">' + S.signTypes.map(t => '<button class="prod-card" data-id="' + t.id + '"><div class="prod-img svg">' + (t.photos[0] ? '<img src="' + t.photos[0] + '" alt="">' : drawing(t.id)) + '</div>' +
+      '<div class="prod-grid">' + S.signTypes.map(t => '<button class="prod-card" data-id="' + t.id + '"><div class="prod-img svg">' + (t.photos[0] ? '<img src="' + t.photos[0] + '" alt="">' : drawing((t.drawings || [t.id])[0])) + '</div>' +
         '<div class="prod-name">' + esc(t.name) + '</div></button>').join('') + '</div>';
     C.app.querySelectorAll('.prod-card').forEach(b => b.onclick = () => C.go({ name: 'signType', id: b.dataset.id }));
   }
@@ -563,6 +563,12 @@
         '<path d="M40 170 L110 170 L40 240Z M210 170 L270 170 L210 230Z" fill="#fff" opacity=".18"/><rect x="172" y="205" width="56" height="95" fill="#22303D"/>' +
         '<path d="M24 150 H376 L360 168 H40Z" fill="' + red + '"/>' +
         '<defs><radialGradient id="lbg" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#F2E6B8" stop-opacity=".5"/></radialGradient></defs>',
+      neon: '<rect width="400" height="300" fill="#1B1B22"/><rect x="60" y="60" width="280" height="170" rx="16" fill="#fff" opacity=".06" stroke="#fff" stroke-opacity=".15"/>' +
+        '<g fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#ng)">' +
+        '<text x="200" y="135" text-anchor="middle" font-family="Brush Script MT,Segoe Script,cursive" font-style="italic" font-size="64" stroke="#FF4FD8" stroke-width="3">Good Vibes</text>' +
+        '<text x="200" y="200" text-anchor="middle" font-family="Helvetica,Arial" font-weight="700" font-size="36" letter-spacing="6" stroke="#4FE3FF" stroke-width="2.5">ONLY</text></g>' +
+        '<path d="M200 230 C 205 260, 190 270, 200 300" stroke="#888" stroke-width="1.5" fill="none"/>' +
+        '<defs><filter id="ng" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>',
       'dim-int': '<rect width="400" height="300" fill="#F4F1EC"/><rect y="230" width="400" height="70" fill="#C9B79C"/><rect x="0" y="226" width="400" height="6" fill="#B09B7D"/>' +
         '<rect x="70" y="60" width="260" height="120" fill="#2F3A45"/><g filter="url(#sh)"><text x="200" y="128" text-anchor="middle" font-family="Helvetica,Arial" font-size="34" font-weight="300" letter-spacing="4" fill="#D9DDE1">NORTHGATE</text>' +
         '<rect x="120" y="144" width="160" height="4" fill="' + red + '"/></g><text x="200" y="168" text-anchor="middle" font-family="Helvetica,Arial" font-size="12" letter-spacing="5" fill="#B5BCC3">PARTNERS</text>' +

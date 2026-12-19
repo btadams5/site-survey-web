@@ -63,10 +63,10 @@ window.SALES_DATA = {
 
   // Sign-type galleries. The drawing always shows first; real job photos listed in "photos" are added after it.
   signTypes: [
-    { id: 'monument', name: 'Monument Signs', photos: [],
+    { id: 'monument', name: 'Monument Signs', photos: ['mon-1.jpg', 'mon-2.jpg', 'mon-3.jpg', 'mon-4.jpg', 'mon-5.jpg'],
       blurb: 'Ground-level signs on a solid base, often brick, stone, aluminum or HDU. They make a strong first impression for offices, communities, schools, churches and retail centers. They can be non-lit, externally lit or internally lit with routed faces.',
       ask: ['Lit or non-lit? Is power at the site?', 'Base material: masonry, aluminum cladding, or HDU?', 'Single or double-sided?', 'Address numbers on the base?', 'Which city? Setback and height rules vary (check the Sign Code Field Guide).'] },
-    { id: 'channel', name: 'Channel Letters', photos: [],
+    { id: 'channel', name: 'Channel Letters', photos: ['chan-1.jpg', 'chan-2.jpg', 'chan-3.jpg', 'chan-4.jpg', 'chan-5.jpg', 'chan-6.jpg'],
       blurb: 'Individually fabricated 3-D letters, usually LED-lit. Options include front-lit, halo-lit (reverse) or a combination, mounted flush or on a raceway. This is the standard storefront sign for retail and restaurants.',
       ask: ['Front-lit, halo-lit, or combo?', 'Flush-mount or raceway? Raceway color?', 'Landlord sign criteria? Ask for the lease exhibit.', 'Wall construction and access behind the wall', 'Where is the nearest power, and is a timer or photocell wanted?'] },
     { id: 'lightbox', name: 'Lightboxes (Cabinet Signs)', photos: [],
@@ -76,6 +76,9 @@ window.SALES_DATA = {
       photos: ['dim-1.jpg', 'dim-2.jpg', 'dim-3.jpg', 'dim-4.jpg', 'dim-5.jpg', 'dim-6.jpg', 'dim-7.jpg', 'dim-8.jpg'],
       blurb: 'Cut or fabricated letters and logos in acrylic, PVC, aluminum, metal or HDU. Outside, they dress up facades, entry walls, canopies and monuments, and can be halo-lit by fixtures. Inside, they make lobbies, reception walls and conference rooms look finished. They can be flush-mounted, on standoffs, or layered on a backer for depth.',
       ask: ['Interior or exterior? Wall surface: drywall, tile, stone, brick, EIFS, metal panel, wood slat?', 'Material and finish: painted, brushed or polished metal, gold, wood-look?', 'Thickness, and flush or spaced off the wall?', 'Lit (halo or external lights) or non-lit?', 'Landlord, HOA or historic design review? Exterior signs may need a permit (check the Sign Code Field Guide)'] },
+    { id: 'neon', name: 'Neon (LED Neon)', photos: ['neon-1.jpg', 'neon-2.jpg', 'neon-3.jpg', 'neon-4.jpg', 'neon-5.jpg'],
+      blurb: 'The glow of classic neon made with flexible LED neon tubing on a clear or colored acrylic backer. It\'s lighter, cooler-running, more energy efficient and tougher than glass neon. Great for lobbies, cafes, bars, offices, photo walls, podcast studios and events. Any color, script or block lettering, logos and artwork. Most plug into a standard outlet.',
+      ask: ['Where is it going, and is there an outlet nearby? Hide the cord or run it to a dimmer?', 'Backer: clear, frosted, colored, or cut to the shape of the letters?', 'Colors, and do they want a dimmer or color-changing (RGB)?', 'Size, and wall-mounted on standoffs or hung from the ceiling?', 'Indoor or outdoor? Outdoor units need a weather-rated build'] },
   ],
 
   oneSheets: [
