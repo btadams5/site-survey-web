@@ -58,11 +58,11 @@
       { id: 'install', ico: '🛠️', name: 'Installation', sub: 'Site Surveys · Sign Codes' },
       { id: 'sales', ico: '💼', name: 'Sales', sub: 'Products · One-Sheets' },
       { id: 'production', ico: '🏭', name: 'Production', sub: 'Materials · Art Specs · ADA' },
-      { id: 'owner', ico: '🔒', name: 'Owner', sub: 'Code Library · Pricing' },
+      { id: 'owner', ico: '🔒', name: 'Owner', sub: '' },
     ];
     C.app.innerHTML = '<div class="hub-home">' + tiles.map(t =>
       '<button class="hub-tile hub-tile-' + t.id + '" data-go="' + t.id + '"><span class="hub-tile-ico">' + t.ico + '</span><span class="hub-tile-name">' + t.name +
-      '</span><span class="hub-tile-sub">' + t.sub + '</span></button>').join('') + '</div>';
+      '</span>' + (t.sub ? '<span class="hub-tile-sub">' + t.sub + '</span>' : '') + '</button>').join('') + '</div>';
     C.app.querySelectorAll('.hub-tile').forEach(b => b.onclick = () => C.go({ name: b.dataset.go }));
   }
 

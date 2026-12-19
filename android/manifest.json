@@ -1,5 +1,5 @@
 {
- "version": 23,
+ "version": 24,
  "minApp": 17,
  "files": [
   {
@@ -109,8 +109,8 @@
   },
   {
    "name": "hub.js",
-   "size": 54553,
-   "sha256": "7609fbfc6c6ef7f2b40d43599cd5a61c39929ca8d0639954de8b2fc9822f8407"
+   "size": 54555,
+   "sha256": "64179062ffb12576a1fab5e0da84ff4f982a58ae3af1cbecdd98b6ef996e55fb"
   },
   {
    "name": "index.html",
@@ -605,7 +605,7 @@
   {
    "name": "version.json",
    "size": 15,
-   "sha256": "79ce99f055622a92d6eedf6adc9f361d29b1159292b7339b2169e9a47b0bc713"
+   "sha256": "3d9fa6522e49e9bd0c0c45458cbb2e9f5bbd9d8c6b5a2aba03cfc53a0115fed5"
   },
   {
    "name": "win-1.jpg",
