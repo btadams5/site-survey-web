@@ -533,7 +533,7 @@
   }
   function renderSpecs() {
     C.setTop('Art Specs & Templates', true, false);
-    C.app.innerHTML = head('Art Specs & Templates', 'Bleed, safe and finished sizes from the vendor templates.') +
+    C.app.innerHTML = head('Art Specs & Templates', 'Vendor templates (bleed, safe and finished sizes) and our Canva export guide for clients.') +
       '<div class="prod-grid">' + P.artSpecs.map((a, i) => '<button class="prod-card" data-i="' + i + '"><div class="prod-img sheet"><img src="' + a.img + '" alt="" loading="lazy"></div><div class="prod-name">' + esc(a.name) + '</div></button>').join('') + '</div>';
     C.app.querySelectorAll('.prod-card').forEach(b => b.onclick = () => C.go({ name: 'spec', i: +b.dataset.i }));
   }
@@ -544,10 +544,10 @@
       (a.pdf ? '<button class="btn" id="emailPdf">✉ Email PDF</button>' : '') + '</div><div class="spec-wrap"><div class="card"><table class="calc-tbl spec-tbl">' +
       a.rows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>').join('') + '</table></div>' +
       '<button class="card spec-img" id="specImg"><img src="' + a.img + '" alt="Template"></button></div>';
-    C.$('#specImg').onclick = () => Presenter.show([{ img: a.img, page: true }], 0);
+    C.$('#specImg').onclick = () => Presenter.show((a.pages || [a.img]).map(src => ({ img: src, page: true })), 0);
     const eb = C.$('#emailPdf'); if (eb) eb.onclick = () => emailOneSheet({ name: a.name, pdf: a.pdf, file: a.file,
-      subject: 'Signarama Belle Meade – ' + a.name + ' Art Specs',
-      body: 'Hi,\n\nAttached are the artwork specs and template for the ' + a.name + '. Please set your file up to these sizes (bleed, safe area and finished size), and let us know if you have any questions.\n\n' }, eb);
+      subject: a.subject || ('Signarama Belle Meade – ' + a.name + ' Art Specs'),
+      body: a.body || 'Hi,\n\nAttached are the artwork specs and template for the ' + a.name + '. Please set your file up to these sizes (bleed, safe area and finished size), and let us know if you have any questions.\n\n' }, eb);
   }
   function renderAda() {
     C.setTop('ADA Quick Reference', true, false);

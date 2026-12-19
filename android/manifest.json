@@ -1,11 +1,26 @@
 {
- "version": 26,
+ "version": 27,
  "minApp": 17,
  "files": [
   {
    "name": "app.js",
    "size": 125064,
    "sha256": "496b6e396092ee83d42ac0ef44e2bede6da2af71d42d5d9c04060761306aff0a"
+  },
+  {
+   "name": "canva-1.jpg",
+   "size": 155648,
+   "sha256": "614e0ad225a43403e407010ed5685e98d4eaeb9b882a3428387daa562e40ef95"
+  },
+  {
+   "name": "canva-2.jpg",
+   "size": 127316,
+   "sha256": "86e46ce6a19bdf19cf04cf8f296338b6a9cbe0e8c75cceabecef6ebc58829fb9"
+  },
+  {
+   "name": "canva-export-guide.pdf",
+   "size": 86916,
+   "sha256": "c93396640c1fa7fdae8a4641dab29ec6a7a14bd39037cd3dc48d2e768ea65fde"
   },
   {
    "name": "chan-1.jpg",
@@ -44,8 +59,8 @@
   },
   {
    "name": "data-production.js",
-   "size": 8539,
-   "sha256": "ba7f984e8f3b6a04e83a44d5c0b1532d71d496b389b1cc81a748cb86e882915c"
+   "size": 9524,
+   "sha256": "7f131dccaf58e737f2a84b246a5cc99c87a1526d0131f265156a8a6481a883e2"
   },
   {
    "name": "data-sales.js",
@@ -109,8 +124,8 @@
   },
   {
    "name": "hub.js",
-   "size": 55214,
-   "sha256": "cd69e067f3458bc7f1a9e25d24e2c02af627414e6dd5cb09268391e558ca4b0a"
+   "size": 55302,
+   "sha256": "c0c2244b611e5759f8a61ce0f4323516e71cd92cb5b961a6582051925e0a8d4b"
   },
   {
    "name": "index.html",
@@ -625,7 +640,7 @@
   {
    "name": "version.json",
    "size": 15,
-   "sha256": "02dd62bf73c6d0d7b135fc57d442c912385b739bbedf77d7169269e58ce04b4f"
+   "sha256": "7c4778079af54686e965f23834968c4dc705e36b750addb9c43b23793e5d87b5"
   },
   {
    "name": "win-1.jpg",

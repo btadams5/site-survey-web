@@ -49,6 +49,10 @@ window.PRODUCTION_DATA = {
   ],
 
   artSpecs: [
+    { name: 'Canva Export Guide (for clients)', img: 'canva-1.jpg', pages: ['canva-1.jpg', 'canva-2.jpg'], pdf: 'canva-export-guide.pdf', file: 'Signarama Belle Meade - Canva Export Guide.pdf',
+      subject: 'Signarama Belle Meade – How to Export Your Artwork from Canva',
+      body: 'Hi,\n\nAttached is a quick guide for exporting your artwork from Canva. Please send us both files: the PDF Print file (CMYK) for production and a PNG or JPG for a quick preview. If anything doesn\'t match what you see in Canva, just send what you have and we\'ll take it from there.\n\n',
+      rows: [['Print file', 'Share › Download › PDF Print (300 DPI automatic), Color profile: CMYK'], ['Bleed', 'Turn on "Crop marks and bleed" if the design touches the edge'], ['Digital file', 'PNG (or JPG), highest quality, RGB'], ['Send us', 'Both files: PDF Print for production, PNG/JPG to preview'], ['No CMYK option?', 'Often a Canva Pro setting. Export PDF Print as-is and we can convert']] },
     { name: '3ft SEG Fabric Stand (single-sided)', img: 'spec-seg3ft.jpg', pdf: 'spec-seg3ft.pdf', file: 'Signarama Belle Meade - 3ft SEG Fabric Stand Art Specs.pdf',
       rows: [['Safe zone', '30.25" W x 75.53" H'], ['Bleed zone', '34.25" W x 79.53" H (2" bleed)'], ['Color / resolution', 'CMYK, 150 dpi'], ['File', 'Flatten images, outline all text, save as PDF or JPG']] },
     { name: '8ft SEG Backlit Popup Display (single-sided)', img: 'spec-seg8ft.jpg', pdf: 'spec-seg8ft.pdf', file: 'Signarama Belle Meade - 8ft SEG Backlit Popup Display Art Specs.pdf',
