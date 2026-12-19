@@ -56,7 +56,7 @@
     C.setTop('Signarama Belle Meade', false, false);
     const tiles = [
       { id: 'owner', ico: '🔒', name: 'Owner', sub: 'Code Library · Pricing' },
-      { id: 'sales', ico: '💼', name: 'Sales', sub: 'Products · One-sheets' },
+      { id: 'sales', ico: '💼', name: 'Sales', sub: 'Products · One-Sheets' },
       { id: 'install', ico: '🛠️', name: 'Installation', sub: 'Site surveys · Sign Codes' },
       { id: 'production', ico: '🏭', name: 'Production', sub: 'Materials · Art Specs · ADA' },
     ];
