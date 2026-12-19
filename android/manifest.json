@@ -14,13 +14,13 @@
   },
   {
    "name": "data-production.js",
-   "size": 8153,
-   "sha256": "2365ea1342e9677bc6c5b10de876ebe46ac77929a8e0237102fae464c0dab38c"
+   "size": 8164,
+   "sha256": "335711b30c5b3e0aad3ff1c05054a070b4c664ec8b6183a46ca2ccdd236f404d"
   },
   {
    "name": "data-sales.js",
-   "size": 9061,
-   "sha256": "01b5976d083f16e9c653549ebf31705d18a217a16f34dc8e40212a9a71ddd529"
+   "size": 9073,
+   "sha256": "d3691d603d2e86626ab0bf089aa63203f441ab6a134fcc5a31cb6d26b2a89534"
   },
   {
    "name": "hub.css",
@@ -29,8 +29,8 @@
   },
   {
    "name": "hub.js",
-   "size": 46114,
-   "sha256": "ab9bd1592c7158fa002de4226022d94a594d98d710be1c79cf4a1c85ce00e8a5"
+   "size": 46703,
+   "sha256": "a8089f4c6e1b967a96feeb028a8d58fe5e4b109423da2c955910676c85101290"
   },
   {
    "name": "index.html",

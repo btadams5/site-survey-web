@@ -61,7 +61,7 @@ window.SALES_DATA = {
     ]},
   ],
 
-  // Sign-type galleries. "photos" will be filled with real job photos later; until then drawings are shown.
+  // Sign-type galleries. The drawing always shows first; real job photos listed in "photos" are added after it.
   signTypes: [
     { id: 'monument', name: 'Monument Signs', photos: [],
       blurb: 'Ground-level signs on a solid base, often brick, stone, aluminum or HDU. They make a strong first impression for offices, communities, schools, churches and retail centers. They can be non-lit, externally lit or internally lit with routed faces.',
@@ -70,7 +70,7 @@ window.SALES_DATA = {
       blurb: 'Individually fabricated 3-D letters, usually LED-lit. Options include front-lit, halo-lit (reverse) or a combination, mounted flush or on a raceway. This is the standard storefront sign for retail and restaurants.',
       ask: ['Front-lit, halo-lit, or combo?', 'Flush-mount or raceway? Raceway color?', 'Landlord sign criteria? Ask for the lease exhibit.', 'Wall construction and access behind the wall', 'Where is the nearest power, and is a timer or photocell wanted?'] },
     { id: 'lightbox', name: 'Lightboxes (Cabinet Signs)', photos: [],
-      blurb: 'Internally lit cabinets with translucent faces. They can be wall-mounted, double-sided blade signs, or pylon and monument faces. Push-through and routed faces give a more upscale look. Note: we handle face and panel swaps on existing pylon cabinets.',
+      blurb: 'Illuminated cabinets mounted on the storefront, with translucent faces lit from inside. A bright, cost-effective way to be seen day and night. Push-through and routed faces give a more upscale look. On pylons we do face and panel swaps on existing cabinets.',
       ask: ['New cabinet, or a face change on an existing one?', 'Measure the face visible area AND the retainer size', 'Flex face or polycarbonate?', 'Any burned-out lamps or ballasts? Is an LED retrofit wanted?'] },
     { id: 'dim-int', name: 'Dimensional Letters – Interior', photos: [],
       blurb: 'Cut acrylic, PVC or metal letters and logos for lobbies, reception walls and conference rooms. They can be stud-mounted, set on standoffs, or layered on a backer panel for depth.',

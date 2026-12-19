@@ -366,12 +366,11 @@
   function renderSignType(v) {
     const t = S.signTypes.find(x => x.id === v.id); if (!t) return C.go({ name: 'signTypes' });
     C.setTop('Sign Types', true, false);
-    const pics = t.photos.length ? t.photos.map(src => ({ img: src })) : [{ svg: drawing(t.id) }];
+    const pics = [{ svg: drawing(t.id) }].concat(t.photos.map(src => ({ img: src })));
     C.app.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h1 style="margin:0">' + esc(t.name) + '</h1>' +
       '<button class="btn btn-primary" id="present">▶ Present</button></div>' +
       '<p class="prod-blurb">' + esc(t.blurb) + '</p>' +
       '<div class="gallery">' + pics.map((p, i) => '<button class="gal-item" data-i="' + i + '">' + (p.img ? '<img src="' + p.img + '" alt="">' : p.svg) + '</button>').join('') + '</div>' +
-      (t.photos.length ? '' : '<p class="fine">Illustration. Real job photos will replace it.</p>') +
       '<div class="card"><h3 class="code-h">Ask the client</h3><ul class="code-ul">' + t.ask.map(a => '<li>' + esc(a) + '</li>').join('') + '</ul></div>';
     const slides = pics.map(p => ({ img: p.img, svg: p.svg, title: t.name, caption: t.blurb }));
     C.app.querySelectorAll('.gal-item').forEach(b => b.onclick = () => Presenter.show(slides, +b.dataset.i));
@@ -553,11 +552,17 @@
         '<path d="M40 160 L120 160 L40 240Z M205 160 L270 160 L205 225Z" fill="#fff" opacity=".18"/><rect x="170" y="200" width="60" height="100" fill="#22303D"/>' +
         '<rect x="30" y="140" width="340" height="12" fill="' + red + '"/>' +
         '<defs><filter id="gl" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>',
-      lightbox: sky + '<rect x="190" y="150" width="20" height="150" fill="#8A8F96"/><rect x="95" y="40" width="210" height="125" rx="6" fill="#30343A"/>' +
-        '<rect x="105" y="50" width="190" height="105" rx="3" fill="#FFFFFF"/><rect x="105" y="50" width="190" height="105" rx="3" fill="#FFF7D6" opacity=".6"/>' +
-        '<rect x="105" y="50" width="190" height="38" fill="' + red + '"/><text x="200" y="77" text-anchor="middle" font-family="Helvetica,Arial" font-size="22" font-weight="800" fill="#fff">BLUE OAK</text>' +
-        '<text x="200" y="112" text-anchor="middle" font-family="Helvetica,Arial" font-size="15" font-weight="700" fill="#333">MEDICAL PLAZA</text>' +
-        '<text x="200" y="138" text-anchor="middle" font-family="Helvetica,Arial" font-size="13" fill="#555">Suites 100–300</text><rect y="285" width="400" height="15" fill="#9CC17F"/>',
+      lightbox: '<rect width="400" height="300" fill="#1E2A38"/><rect y="30" width="400" height="270" fill="#D8D2C6"/>' +
+        '<g stroke="#C4BDB0" stroke-width="1">' + Array.from({ length: 14 }, (_, r) => '<line x1="0" y1="' + (30 + r * 20) + '" x2="400" y2="' + (30 + r * 20) + '"/>').join('') + '</g>' +
+        '<ellipse cx="200" cy="95" rx="190" ry="70" fill="#FFF3C4" opacity=".18"/>' +
+        '<rect x="62" y="52" width="276" height="86" rx="5" fill="#2B2F35"/>' +
+        '<rect x="70" y="60" width="260" height="70" rx="2" fill="#FFFDF4"/><rect x="70" y="60" width="260" height="70" rx="2" fill="url(#lbg)"/>' +
+        '<text x="200" y="104" text-anchor="middle" font-family="Helvetica,Arial" font-size="34" font-weight="900" fill="' + red + '">BLUE OAK</text>' +
+        '<text x="200" y="123" text-anchor="middle" font-family="Helvetica,Arial" font-size="11" letter-spacing="4" fill="#333">COFFEE &amp; BAKERY</text>' +
+        '<rect x="30" y="160" width="340" height="140" fill="#2D3E50"/><rect x="40" y="170" width="150" height="130" fill="#6F92B0"/><rect x="210" y="170" width="150" height="130" fill="#6F92B0"/>' +
+        '<path d="M40 170 L110 170 L40 240Z M210 170 L270 170 L210 230Z" fill="#fff" opacity=".18"/><rect x="172" y="205" width="56" height="95" fill="#22303D"/>' +
+        '<path d="M24 150 H376 L360 168 H40Z" fill="' + red + '"/>' +
+        '<defs><radialGradient id="lbg" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#F2E6B8" stop-opacity=".5"/></radialGradient></defs>',
       'dim-int': '<rect width="400" height="300" fill="#F4F1EC"/><rect y="230" width="400" height="70" fill="#C9B79C"/><rect x="0" y="226" width="400" height="6" fill="#B09B7D"/>' +
         '<rect x="70" y="60" width="260" height="120" fill="#2F3A45"/><g filter="url(#sh)"><text x="200" y="128" text-anchor="middle" font-family="Helvetica,Arial" font-size="44" font-weight="300" letter-spacing="6" fill="#D9DDE1">NORTHGATE</text>' +
         '<rect x="120" y="144" width="160" height="4" fill="' + red + '"/></g><text x="200" y="168" text-anchor="middle" font-family="Helvetica,Arial" font-size="12" letter-spacing="5" fill="#B5BCC3">PARTNERS</text>' +

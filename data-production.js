@@ -19,7 +19,7 @@ window.PRODUCTION_DATA = {
     { name: 'Polycarbonate (Lexan)', thick: '.118", .150", .177"', where: 'Outdoor',
       life: 'Long-lasting, very impact resistant', uses: 'Pylon and cabinet faces, vandal-prone locations',
       tips: 'Nearly unbreakable. Very common for pylon face swaps. Can yellow over many years without UV protection.' },
-    { name: 'Flex face (substrate for big cabinets)', thick: 'Varies', where: 'Outdoor lit cabinets',
+    { name: 'Flex face (also called Panaflex or flexible face)', thick: 'Varies', where: 'Outdoor lit cabinets',
       life: 'Many years', uses: 'Large lit cabinets and pylons too big for rigid faces',
       tips: 'Stretched in a retainer system. Measure the cabinet and retainer carefully.' },
     { name: 'Vinyl banner (13 oz / 15 oz / 18 oz)', thick: '13 oz std, 18 oz heavy, mesh', where: 'Indoor & outdoor',
