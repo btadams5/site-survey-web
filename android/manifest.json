@@ -19,8 +19,48 @@
   },
   {
    "name": "data-sales.js",
-   "size": 9073,
-   "sha256": "d3691d603d2e86626ab0bf089aa63203f441ab6a134fcc5a31cb6d26b2a89534"
+   "size": 9097,
+   "sha256": "f6ece9b8c49cc56837ddfd88e6022c4678d110dc709d3d727285471ab974fff9"
+  },
+  {
+   "name": "dim-1.jpg",
+   "size": 277229,
+   "sha256": "85312abc655c819255d59e4f5b20e618ec2b79c086ec61ac3079a73925990f23"
+  },
+  {
+   "name": "dim-2.jpg",
+   "size": 242567,
+   "sha256": "a61ced935166133cb3c3b0d9b13e27382620648e05550ee1ee696a90fd164bc1"
+  },
+  {
+   "name": "dim-3.jpg",
+   "size": 253612,
+   "sha256": "1b6213e59e1fb213c2f2968074f5fd8c00f1b80334916989b00ffd2a211392b5"
+  },
+  {
+   "name": "dim-4.jpg",
+   "size": 151142,
+   "sha256": "25537ca4f54b89dfd9f958685622af88ffccff544b796462832bed627f353b1a"
+  },
+  {
+   "name": "dim-5.jpg",
+   "size": 83762,
+   "sha256": "8b372d5a56d12e4d944e73b9ae5aa2563044cc3c38cff2df783b554429e1af56"
+  },
+  {
+   "name": "dim-6.jpg",
+   "size": 235414,
+   "sha256": "154d2a63539ec5dfe1eb01e969c5c017d322d5a19307e8f2704b5d9305bf648c"
+  },
+  {
+   "name": "dim-7.jpg",
+   "size": 165888,
+   "sha256": "c76fc2911ff3275e30251dcbfb712bd079e7d4522aecc1681443a8f9a3c7ac7e"
+  },
+  {
+   "name": "dim-8.jpg",
+   "size": 30206,
+   "sha256": "246bf3a98db04f14e199e697f82319f76e6276cd995c80473d0d70c987bd2b7c"
   },
   {
    "name": "hub.css",
@@ -29,8 +69,8 @@
   },
   {
    "name": "hub.js",
-   "size": 46703,
-   "sha256": "a8089f4c6e1b967a96feeb028a8d58fe5e4b109423da2c955910676c85101290"
+   "size": 46733,
+   "sha256": "f6f6039edc8cffc2055120b49ca7e775b045959549855a7e2c2d6af37fef7b50"
   },
   {
    "name": "index.html",

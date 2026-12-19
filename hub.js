@@ -366,7 +366,7 @@
   function renderSignType(v) {
     const t = S.signTypes.find(x => x.id === v.id); if (!t) return C.go({ name: 'signTypes' });
     C.setTop('Sign Types', true, false);
-    const pics = [{ svg: drawing(t.id) }].concat(t.photos.map(src => ({ img: src })));
+    const pics = (t.drawings || [t.id]).map(d => ({ svg: drawing(d) })).concat(t.photos.map(src => ({ img: src })));
     C.app.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h1 style="margin:0">' + esc(t.name) + '</h1>' +
       '<button class="btn btn-primary" id="present">▶ Present</button></div>' +
       '<p class="prod-blurb">' + esc(t.blurb) + '</p>' +
@@ -564,7 +564,7 @@
         '<path d="M24 150 H376 L360 168 H40Z" fill="' + red + '"/>' +
         '<defs><radialGradient id="lbg" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#F2E6B8" stop-opacity=".5"/></radialGradient></defs>',
       'dim-int': '<rect width="400" height="300" fill="#F4F1EC"/><rect y="230" width="400" height="70" fill="#C9B79C"/><rect x="0" y="226" width="400" height="6" fill="#B09B7D"/>' +
-        '<rect x="70" y="60" width="260" height="120" fill="#2F3A45"/><g filter="url(#sh)"><text x="200" y="128" text-anchor="middle" font-family="Helvetica,Arial" font-size="44" font-weight="300" letter-spacing="6" fill="#D9DDE1">NORTHGATE</text>' +
+        '<rect x="70" y="60" width="260" height="120" fill="#2F3A45"/><g filter="url(#sh)"><text x="200" y="128" text-anchor="middle" font-family="Helvetica,Arial" font-size="34" font-weight="300" letter-spacing="4" fill="#D9DDE1">NORTHGATE</text>' +
         '<rect x="120" y="144" width="160" height="4" fill="' + red + '"/></g><text x="200" y="168" text-anchor="middle" font-family="Helvetica,Arial" font-size="12" letter-spacing="5" fill="#B5BCC3">PARTNERS</text>' +
         '<rect x="140" y="195" width="120" height="34" rx="4" fill="#E6DED1"/><rect x="132" y="190" width="136" height="8" rx="2" fill="#D3C7B4"/>' +
         '<defs><filter id="sh"><feDropShadow dx="3" dy="4" stdDeviation="2" flood-opacity=".5"/></filter></defs>',

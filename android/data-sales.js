@@ -72,12 +72,10 @@ window.SALES_DATA = {
     { id: 'lightbox', name: 'Lightboxes (Cabinet Signs)', photos: [],
       blurb: 'Illuminated cabinets mounted on the storefront, with translucent faces lit from inside. A bright, cost-effective way to be seen day and night. Push-through and routed faces give a more upscale look. On pylons we do face and panel swaps on existing cabinets.',
       ask: ['New cabinet, or a face change on an existing one?', 'Measure the face visible area AND the retainer size', 'Flex face or polycarbonate?', 'Any burned-out lamps or ballasts? Is an LED retrofit wanted?'] },
-    { id: 'dim-int', name: 'Dimensional Letters – Interior', photos: [],
-      blurb: 'Cut acrylic, PVC or metal letters and logos for lobbies, reception walls and conference rooms. They can be stud-mounted, set on standoffs, or layered on a backer panel for depth.',
-      ask: ['Wall surface: drywall, tile, glass, wood slat?', 'Finish: painted, brushed metal, mirror, wood-look?', 'Flush, offset studs, or on a backer?', 'Add-ons: lighting, wall graphics, ADA signs?'] },
-    { id: 'dim-ext', name: 'Dimensional Letters – Exterior', photos: [],
-      blurb: 'Non-lit cast or fabricated metal, aluminum, PVC or HDU letters for building facades, monuments and entry walls. A long-lasting option where lit letters are not needed or not allowed.',
-      ask: ['Wall surface: brick, EIFS, stone, metal panel?', 'Mounting: flush studs or spaced off the wall?', 'Paint color or metal finish?', 'Any historic district or landlord design review?'] },
+    { id: 'dimensional', name: 'Dimensional Letters (Interior & Exterior)', drawings: ['dim-ext', 'dim-int'],
+      photos: ['dim-1.jpg', 'dim-2.jpg', 'dim-3.jpg', 'dim-4.jpg', 'dim-5.jpg', 'dim-6.jpg', 'dim-7.jpg', 'dim-8.jpg'],
+      blurb: 'Cut or fabricated letters and logos in acrylic, PVC, aluminum, metal or HDU. Outside, they dress up facades, entry walls, canopies and monuments, and can be halo-lit by fixtures. Inside, they make lobbies, reception walls and conference rooms look finished. They can be flush-mounted, on standoffs, or layered on a backer for depth.',
+      ask: ['Interior or exterior? Wall surface: drywall, tile, stone, brick, EIFS, metal panel, wood slat?', 'Material and finish: painted, brushed or polished metal, gold, wood-look?', 'Thickness, and flush or spaced off the wall?', 'Lit (halo or external lights) or non-lit?', 'Landlord, HOA or historic design review? Exterior signs may need a permit (check the Sign Code Field Guide)'] },
   ],
 
   oneSheets: [
