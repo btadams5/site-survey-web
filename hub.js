@@ -57,7 +57,7 @@
     const tiles = [
       { id: 'install', ico: '🛠️', name: 'Installation', sub: 'Site Surveys · Sign Codes' },
       { id: 'sales', ico: '💼', name: 'Sales', sub: 'Products · One-Sheets' },
-      { id: 'production', ico: '🏭', name: 'Production', sub: 'Materials · Art Specs · ADA' },
+      { id: 'production', ico: '🏭', name: 'Production', sub: 'Materials · Art Specs ADA' },
       { id: 'owner', ico: '🔒', name: 'Owner', sub: '' },
     ];
     C.app.innerHTML = '<div class="hub-home">' + tiles.map(t =>
@@ -400,8 +400,8 @@
   // Opens the device's email app with the one-sheet PDF attached (works offline: the PDFs ship with the app).
   async function emailOneSheet(o, btn) {
     const fname = o.file || (o.name + '.pdf');
-    const subject = 'Signarama Belle Meade – ' + o.name + ' Signage';
-    const body = 'Hi,\n\nAttached is our ' + o.name + ' signage overview. I\'d be glad to walk your property and put together a plan.\n\n' +
+    const subject = o.subject || ('Signarama Belle Meade – ' + o.name + ' Signage');
+    const body = (o.body || ('Hi,\n\nAttached is our ' + o.name + ' signage overview. I\'d be glad to walk your property and put together a plan.\n\n')) +
       'Signarama Belle Meade\n(615) 891-1012\nwww.signarama-bellemeade.com\n95 White Bridge Pk., Suite 104, Nashville, TN 37205';
     const label = btn.textContent; btn.disabled = true; btn.textContent = 'Preparing…';
     try {
@@ -540,10 +540,14 @@
   function renderSpec(v) {
     const a = P.artSpecs[v.i]; if (!a) return C.go({ name: 'specs' });
     C.setTop('Art Specs', true, false);
-    C.app.innerHTML = '<h1>' + esc(a.name) + '</h1><div class="spec-wrap"><div class="card"><table class="calc-tbl spec-tbl">' +
+    C.app.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px"><h1 style="margin:0">' + esc(a.name) + '</h1>' +
+      (a.pdf ? '<button class="btn" id="emailPdf">✉ Email PDF</button>' : '') + '</div><div class="spec-wrap"><div class="card"><table class="calc-tbl spec-tbl">' +
       a.rows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>').join('') + '</table></div>' +
       '<button class="card spec-img" id="specImg"><img src="' + a.img + '" alt="Template"></button></div>';
     C.$('#specImg').onclick = () => Presenter.show([{ img: a.img, page: true }], 0);
+    const eb = C.$('#emailPdf'); if (eb) eb.onclick = () => emailOneSheet({ name: a.name, pdf: a.pdf, file: a.file,
+      subject: 'Signarama Belle Meade – ' + a.name + ' Art Specs',
+      body: 'Hi,\n\nAttached are the artwork specs and template for the ' + a.name + '. Please set your file up to these sizes (bleed, safe area and finished size), and let us know if you have any questions.\n\n' }, eb);
   }
   function renderAda() {
     C.setTop('ADA Quick Reference', true, false);

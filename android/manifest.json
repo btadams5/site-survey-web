@@ -1,5 +1,5 @@
 {
- "version": 25,
+ "version": 26,
  "minApp": 17,
  "files": [
   {
@@ -44,8 +44,8 @@
   },
   {
    "name": "data-production.js",
-   "size": 8164,
-   "sha256": "335711b30c5b3e0aad3ff1c05054a070b4c664ec8b6183a46ca2ccdd236f404d"
+   "size": 8539,
+   "sha256": "ba7f984e8f3b6a04e83a44d5c0b1532d71d496b389b1cc81a748cb86e882915c"
   },
   {
    "name": "data-sales.js",
@@ -109,8 +109,8 @@
   },
   {
    "name": "hub.js",
-   "size": 54555,
-   "sha256": "cbd3cfb7cdef4a1446a2017eb5ead1c270df42156d704a9460614a17b78e9946"
+   "size": 55214,
+   "sha256": "cd69e067f3458bc7f1a9e25d24e2c02af627414e6dd5cb09268391e558ca4b0a"
   },
   {
    "name": "index.html",
@@ -583,9 +583,19 @@
    "sha256": "672ce47308e62c895685640c6a7806a69e67a28e5fe6fe58a5722a0a76531d8c"
   },
   {
+   "name": "spec-astra.pdf",
+   "size": 389326,
+   "sha256": "46dceaa4762ee41a4e577dc28085d8e813489a3b6b06df55a3d9885563f1c6ae"
+  },
+  {
    "name": "spec-deluxeglo.jpg",
    "size": 81112,
    "sha256": "18cec85d6d4ca27bb9569feaa2ab5709b4448e52493203c12e4ce744a368e1ce"
+  },
+  {
+   "name": "spec-deluxeglo.pdf",
+   "size": 391952,
+   "sha256": "1aefb46ac61d045da34591954e2b5204822a8fb02b2b2008d787d95c55a123ab"
   },
   {
    "name": "spec-seg3ft.jpg",
@@ -593,9 +603,19 @@
    "sha256": "0157a0733b19e5d31b267904a893c0c29d48d212cc801869cd50a567b375872b"
   },
   {
+   "name": "spec-seg3ft.pdf",
+   "size": 266255,
+   "sha256": "931765439cc285ecde36e8aec072f7392872838d267359faf09a8390f104f8e1"
+  },
+  {
    "name": "spec-seg8ft.jpg",
    "size": 178039,
    "sha256": "42e0ebf742c28554eb11f591978275e1d58cb3c8cfd15f1d510abb4002306af7"
+  },
+  {
+   "name": "spec-seg8ft.pdf",
+   "size": 335394,
+   "sha256": "aa80abb2a0153bce26d1c676c2d350fa8f8c50ad25b4e751cb1fbca3b3aa7aea"
   },
   {
    "name": "styles.css",
@@ -605,7 +625,7 @@
   {
    "name": "version.json",
    "size": 15,
-   "sha256": "21ebe43c9626f2434e320db59f66fd88e4284a348a838ec561e45b4fcbe0122c"
+   "sha256": "02dd62bf73c6d0d7b135fc57d442c912385b739bbedf77d7169269e58ce04b4f"
   },
   {
    "name": "win-1.jpg",

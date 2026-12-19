@@ -49,13 +49,13 @@ window.PRODUCTION_DATA = {
   ],
 
   artSpecs: [
-    { name: '3ft SEG Fabric Stand (single-sided)', img: 'spec-seg3ft.jpg',
+    { name: '3ft SEG Fabric Stand (single-sided)', img: 'spec-seg3ft.jpg', pdf: 'spec-seg3ft.pdf', file: 'Signarama Belle Meade - 3ft SEG Fabric Stand Art Specs.pdf',
       rows: [['Safe zone', '30.25" W x 75.53" H'], ['Bleed zone', '34.25" W x 79.53" H (2" bleed)'], ['Color / resolution', 'CMYK, 150 dpi'], ['File', 'Flatten images, outline all text, save as PDF or JPG']] },
-    { name: '8ft SEG Backlit Popup Display (single-sided)', img: 'spec-seg8ft.jpg',
+    { name: '8ft SEG Backlit Popup Display (single-sided)', img: 'spec-seg8ft.jpg', pdf: 'spec-seg8ft.pdf', file: 'Signarama Belle Meade - 8ft SEG Backlit Popup Display Art Specs.pdf',
       rows: [['Front safe zone', '84.6" W x 84.6" H'], ['Front bleed zone', '88.6" W x 88.6" H (2" bleed)'], ['Each side: safe', '10.5" W x 84.6" H'], ['Each side: bleed', '14.5" W x 88.6" H'], ['Color / resolution', 'CMYK, 150 dpi'], ['File', 'Flatten images, outline all text, save as PDF or JPG']] },
-    { name: 'Astra Wall Kit 5x8', img: 'spec-astra.jpg',
+    { name: 'Astra Wall Kit 5x8', img: 'spec-astra.jpg', pdf: 'spec-astra.pdf', file: 'Signarama Belle Meade - Astra Wall Kit 5x8 Art Template.pdf',
       rows: [['Bleed area', '61.25" W x 97.25" H (fill with art)'], ['Finished area', '60" W x 96" H (visible)'], ['Safe area', '58.75" W x 94.75" H (keep text and logos inside)'], ['Note on template', 'Marked "Double Sided Item – submit 2 art files"'], ['File', 'Embed images, outline text, save as PDF. Delete the template layer.']] },
-    { name: 'DeluxeGlo 3x6.5 (SEG Backlit Floor Display)', img: 'spec-deluxeglo.jpg',
+    { name: 'DeluxeGlo 3x6.5 (SEG Backlit Floor Display)', img: 'spec-deluxeglo.jpg', pdf: 'spec-deluxeglo.pdf', file: 'Signarama Belle Meade - DeluxeGlo 3x6.5 Art Specs.pdf',
       rows: [['Bleed area', '41.5" W x 80.5" H (fill with art)'], ['Finished area', '39.5" W x 78.5" H (visible)'], ['Safe area', '38.5" W x 77.5" H (keep text and logos inside)'], ['Note on template', 'Marked "Double Sided Item – submit 2 art files"'], ['File', 'Embed images, outline text, save as PDF. Delete the template layer.']] },
   ],
 
