@@ -69,7 +69,7 @@ window.SALES_DATA = {
     { id: 'channel', name: 'Channel Letters', photos: ['chan-1.jpg', 'chan-2.jpg', 'chan-3.jpg', 'chan-4.jpg', 'chan-5.jpg', 'chan-6.jpg'],
       blurb: 'Individually fabricated 3-D letters, usually LED-lit. Options include front-lit, halo-lit (reverse) or a combination, mounted flush or on a raceway. This is the standard storefront sign for retail and restaurants.',
       ask: ['Front-lit, halo-lit, or combo?', 'Flush-mount or raceway? Raceway color?', 'Landlord sign criteria? Ask for the lease exhibit.', 'Wall construction and access behind the wall', 'Where is the nearest power, and is a timer or photocell wanted?'] },
-    { id: 'lightbox', name: 'Lightboxes (Cabinet Signs)', photos: ['lb-2.jpg', 'lb-3.jpg', 'lb-1.jpg', 'lb-4.jpg'],
+    { id: 'lightbox', name: 'Lightboxes (Cabinet Signs)', photos: ['lb-2.jpg', 'lb-3.jpg', 'lb-1.jpg', 'lb-4.jpg', 'lb-5.jpg'],
       blurb: 'Illuminated cabinets with translucent faces lit from inside: on the storefront to be seen day and night, or indoors as a backlit feature wall. Push-through and routed faces give a more upscale look. On pylons we do face and panel swaps on existing cabinets.',
       ask: ['New cabinet, or a face change on an existing one?', 'Measure the face visible area AND the retainer size', 'Flex face or polycarbonate?', 'Any burned-out lamps or ballasts? Is an LED retrofit wanted?'] },
     { id: 'pylon', name: 'Pylon Signs', photos: ['pylon-1.jpg', 'pylon-2.jpg', 'pylon-3.jpg', 'pylon-4.jpg', 'pylon-5.jpg', 'pylon-6.jpg'],
@@ -82,6 +82,9 @@ window.SALES_DATA = {
     { id: 'neon', name: 'Neon (LED Neon)', photos: ['neon-1.jpg', 'neon-2.jpg', 'neon-3.jpg', 'neon-4.jpg', 'neon-5.jpg'],
       blurb: 'The glow of classic neon made with flexible LED neon tubing on a clear or colored acrylic backer. It\'s lighter, cooler-running, more energy efficient and tougher than glass neon. Great for lobbies, cafes, bars, offices, photo walls, podcast studios and events. Any color, script or block lettering, logos and artwork. Most plug into a standard outlet.',
       ask: ['Where is it going, and is there an outlet nearby? Hide the cord or run it to a dimmer?', 'Backer: clear, frosted, colored, or cut to the shape of the letters?', 'Colors, and do they want a dimmer or color-changing (RGB)?', 'Size, and wall-mounted on standoffs or hung from the ceiling?', 'Indoor or outdoor? Outdoor units need a weather-rated build'] },
+    { id: 'window', name: 'Window Lettering/Graphics', photos: ['win-1.jpg', 'win-2.jpg', 'win-3.jpg', 'win-4.jpg', 'win-5.jpg', 'win-6.jpg', 'win-7.jpg'],
+      blurb: 'Vinyl applied to glass: cut vinyl lettering and logos, store hours, door listings, frosted (etched-look) privacy film with logos cut out, full-color printed graphics and perforated window film that you can see out of from inside. A quick, low-cost way to brand storefronts, office suites, conference rooms and lobby glass, and easy to update when names, hours or promotions change.',
+      ask: ['Inside or outside of the glass? Second-surface (applied inside, read from outside) lasts longer and is easier to clean around', 'Which panes or doors, and rough sizes? Measure the visible glass, not the frame', 'Cut vinyl lettering, frosted film, printed full-color, or perforated see-through film?', 'Permanent or temporary (seasonal, promotion, sale)?', 'Hours, phone, website or names to include? Do any need to be easy to change later?', 'Any landlord or mall sign criteria to follow?'] },
   ],
 
   oneSheets: [

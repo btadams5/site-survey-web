@@ -653,6 +653,18 @@
         '<text x="200" y="176" text-anchor="middle" font-family="Helvetica,Arial" font-size="18" letter-spacing="8" fill="#2B2B2B">HARDWARE</text></g>' +
         '<rect x="150" y="210" width="100" height="90" fill="#2B3A42"/><rect x="0" y="292" width="400" height="8" fill="#888"/>' +
         '<defs><filter id="sh2"><feDropShadow dx="4" dy="4" stdDeviation="2" flood-opacity=".45"/></filter></defs>',
+      window: '<rect width="400" height="300" fill="#E9E4DC"/><rect y="270" width="400" height="30" fill="#B7B0A6"/>' +
+        '<rect x="30" y="40" width="340" height="232" fill="#2B2B2B"/>' +
+        '<rect x="40" y="50" width="200" height="214" fill="#9FB8C6"/><rect x="250" y="50" width="110" height="214" fill="#9FB8C6"/>' +
+        '<path d="M40 50 L120 50 L40 160 Z M250 50 L300 50 L250 120 Z" fill="#fff" opacity=".22"/>' +
+        '<rect x="40" y="150" width="200" height="56" fill="#fff" opacity=".55"/>' +
+        '<text x="140" y="186" text-anchor="middle" font-family="Helvetica,Arial" font-weight="700" font-size="26" letter-spacing="5" fill="#9FB8C6">MAPLE</text>' +
+        '<text x="140" y="110" text-anchor="middle" font-family="Georgia,serif" font-size="30" fill="#fff">Maple &amp; Co.</text>' +
+        '<text x="140" y="132" text-anchor="middle" font-family="Helvetica,Arial" font-size="11" letter-spacing="4" fill="#fff">BOUTIQUE · GIFTS</text>' +
+        '<g fill="#fff" font-family="Helvetica,Arial" text-anchor="middle"><text x="305" y="118" font-size="11" font-weight="700">HOURS</text>' +
+        '<text x="305" y="136" font-size="9">MON–SAT 10–7</text><text x="305" y="150" font-size="9">SUN 12–5</text></g>' +
+        '<rect x="342" y="150" width="6" height="40" rx="3" fill="#C9C9C9"/>' +
+        '<g fill="' + red + '"><circle cx="70" cy="236" r="3"/><circle cx="210" cy="236" r="3"/></g><rect x="70" y="234" width="140" height="4" fill="' + red + '" opacity=".8"/>',
     };
     return '<svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Illustration">' + (d[id] || sky) + '</svg>';
   }
