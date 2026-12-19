@@ -69,7 +69,7 @@ window.SALES_DATA = {
     { id: 'channel', name: 'Channel Letters', photos: ['chan-1.jpg', 'chan-2.jpg', 'chan-3.jpg', 'chan-4.jpg', 'chan-5.jpg', 'chan-6.jpg'],
       blurb: 'Individually fabricated 3-D letters, usually LED-lit. Options include front-lit, halo-lit (reverse) or a combination, mounted flush or on a raceway. This is the standard storefront sign for retail and restaurants.',
       ask: ['Front-lit, halo-lit, or combo?', 'Flush-mount or raceway? Raceway color?', 'Landlord sign criteria? Ask for the lease exhibit.', 'Wall construction and access behind the wall', 'Where is the nearest power, and is a timer or photocell wanted?'] },
-    { id: 'lightbox', name: 'Lightboxes (Cabinet Signs)', photos: ['lb-1.jpg', 'lb-2.jpg', 'lb-3.jpg'],
+    { id: 'lightbox', name: 'Lightboxes (Cabinet Signs)', photos: ['lb-2.jpg', 'lb-3.jpg', 'lb-1.jpg'],
       blurb: 'Illuminated cabinets with translucent faces lit from inside: on the storefront to be seen day and night, or indoors as a backlit feature wall. Push-through and routed faces give a more upscale look. On pylons we do face and panel swaps on existing cabinets.',
       ask: ['New cabinet, or a face change on an existing one?', 'Measure the face visible area AND the retainer size', 'Flex face or polycarbonate?', 'Any burned-out lamps or ballasts? Is an LED retrofit wanted?'] },
     { id: 'dimensional', name: 'Dimensional Letters (Interior & Exterior)', drawings: ['dim-ext', 'dim-int'],
