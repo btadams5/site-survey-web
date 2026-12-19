@@ -1819,9 +1819,23 @@
           }
           refresh(pid);
         }
-      } finally { running = false; }
+      } finally { running = false; if (view.name === 'backup') updateBackupCount(); }
     }
-    function refresh(pid) { if (view.name === 'project' && view.id === pid) showStatus(pid); }
+    function refresh(pid) {
+      if (view.name === 'project' && view.id === pid) showStatus(pid);
+      if (view.name === 'backup') updateBackupCount();
+    }
+    // keep the "waiting to back up" number on the Backup screen current while backups run
+    async function updateBackupCount() {
+      const el = document.getElementById('bkWaiting'); if (!el) return;
+      const projects = await Store.allProjects(), q = queue(), inf = info();
+      const waiting = projects.filter(p => q[p.id]).length;
+      const failed = projects.filter(p => q[p.id] && inf[p.id] && inf[p.id].error && !inf[p.id].trying).length;
+      el.innerHTML = '<b>' + projects.length + '</b> survey(s) on this tablet · <b>' + waiting + '</b> waiting to back up' +
+        (waiting && running ? ' <span class="bk-live">· backing up now…</span>' : '') +
+        (!waiting ? ' <span class="bk-done">✓ all backed up</span>' : '') +
+        (failed && !running ? ' <span class="bk-err">· ' + failed + ' couldn\'t back up (will retry)</span>' : '');
+    }
 
     function showStatus(pid) {
       const el = $('#bkStatus'); if (!el) return;
@@ -1841,7 +1855,7 @@
       setInterval(() => run(), 5 * 60 * 1000);
       schedule(4000);
     }
-    return { canZoho, ready, status, call, markDirty, forget, schedule, run, showStatus, queueAll, queue, info };
+    return { canZoho, ready, status, call, markDirty, forget, schedule, run, showStatus, queueAll, queue, info, updateBackupCount };
   })();
 
   async function renderBackup() {
@@ -1855,7 +1869,7 @@
       const waiting = projects.filter(p => q[p.id]).length;
       h += '<div class="card"><h1>☁ WorkDrive Backup</h1>' +
         '<p class="sub">Connected. Surveys back up automatically to <b>' + esc(st.folderName || st.folderId) + '</b> › Client › Project whenever there is signal.</p>' +
-        '<p><b>' + projects.length + '</b> survey(s) on this tablet · <b>' + waiting + '</b> waiting to back up</p>' +
+        '<p id="bkWaiting"><b>' + projects.length + '</b> survey(s) on this tablet · <b>' + waiting + '</b> waiting to back up</p>' +
         '<div class="row"><button class="btn btn-primary" id="bkAll">Back up all surveys now</button><button class="btn btn-secondary" id="bkFolder">Change folder</button><button class="btn btn-danger" id="bkOff">Disconnect</button></div></div>';
     } else if (Backup.canZoho && st.connected) {
       h += '<div class="card"><h1>☁ Choose a backup folder</h1><p class="sub">Your Zoho account is connected. Pick the WorkDrive folder the surveys should go in.</p>' +
@@ -1882,8 +1896,9 @@
     app.innerHTML = h;
 
     const q = (sel) => app.querySelector(sel);
-    if (q('#bkAll')) q('#bkAll').onclick = async () => { Backup.queueAll(await Store.allProjects()); toast('Backing up all surveys…'); setTimeout(() => view.name === 'backup' && renderBackup(), 1500); };
+    if (q('#bkAll')) q('#bkAll').onclick = async () => { Backup.queueAll(await Store.allProjects()); toast('Backing up all surveys…'); Backup.updateBackupCount(); setTimeout(() => Backup.updateBackupCount(), 1500); };
     if (q('#bkFolder')) q('#bkFolder').onclick = () => folderPicker(!st.configured);
+    Backup.updateBackupCount();
     if (q('#bkOff')) q('#bkOff').onclick = async () => {
       if (await confirmBox('Disconnect WorkDrive?', 'Automatic backups will stop. Files already in WorkDrive stay there.', 'Disconnect', 'Cancel', true)) { Bridge.zohoDisconnect(); renderBackup(); }
     };

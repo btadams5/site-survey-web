@@ -71,7 +71,7 @@
   // =====================================================================
   const Owner = {
     data: null, timer: null, fails: 0, waitUntil: 0,
-    IDLE_MS: 10 * 60 * 1000,
+    IDLE_MS: 30 * 60 * 1000,
     touch() {
       if (!this.data) return;
       clearTimeout(this.timer);
@@ -104,7 +104,7 @@
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) hiddenAt = Date.now();
-    else if (hiddenAt && Date.now() - hiddenAt > 2 * 60 * 1000) Owner.lock(true);   // lock if the app was in the background 2+ min
+    else if (hiddenAt && Date.now() - hiddenAt > Owner.IDLE_MS) Owner.lock(true);   // lock if the app sat in the background past the idle limit
   });
 
   function renderOwner() {
@@ -113,7 +113,7 @@
       const items = [
         { ico: '📚', title: 'Sign Code Library', sub: 'Full breakdowns for all ' + Object.keys(K.jurisdictions).length + ' jurisdictions. Searchable.', go: () => C.go({ name: 'ownerCodes' }) },
         { ico: '🧮', title: 'Outside Services Pricing', sub: 'What to charge so you still make money after taxes, royalties and fees', go: () => C.go({ name: 'ownerCalc' }) },
-        { ico: '🔒', title: 'Lock now', sub: 'Locks again by itself after 10 minutes idle', go: () => { Owner.lock(false); C.toast('Locked'); } },
+        { ico: '🔒', title: 'Lock now', sub: 'Locks again by itself after 30 minutes idle', go: () => { Owner.lock(false); C.toast('Locked'); } },
       ];
       C.app.innerHTML = head('Owner', 'Unlocked on this device until you lock it or leave it idle.') + menu(items);
       bindMenu(items);

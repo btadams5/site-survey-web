@@ -1,11 +1,11 @@
 {
- "version": 2,
+ "version": 3,
  "minApp": 17,
  "files": [
   {
    "name": "app.js",
-   "size": 122451,
-   "sha256": "8eadbe42ddccfa29b1a1c848ce49a8a413218788edaafc48b06b69aff0ef70db"
+   "size": 123516,
+   "sha256": "3409229a1e93f25cb164fd42b5e1eb417ae89276de3203459e674350d8f46dfb"
   },
   {
    "name": "chan-1.jpg",
@@ -99,8 +99,8 @@
   },
   {
    "name": "hub.js",
-   "size": 50009,
-   "sha256": "e27022d7934e97dcaeb183a5735cde698deed7acc4b7be194624b4bc62734434"
+   "size": 50022,
+   "sha256": "8dac98bb74b8d7a611039b532c2c93814872b2a9b5e90e1dccd056f739b8bd0b"
   },
   {
    "name": "index.html",
@@ -379,13 +379,13 @@
   },
   {
    "name": "styles.css",
-   "size": 11813,
-   "sha256": "7225c8dfea60c35e0ffb3ace29936d09192e41bdd867080dfa0064cfb7c6cfa2"
+   "size": 11936,
+   "sha256": "894056bac274c32984a7a89377f6ec0a2c3ac1bce10dcfe628fb6abb662f6661"
   },
   {
    "name": "version.json",
    "size": 14,
-   "sha256": "0899eaeee76dcfdd3c97f3afd61ce31158e7b795a26f1568d83727897e6cee85"
+   "sha256": "d916c65e2a446edc10bddda4dc2a5762f1a985979fe072208ff4ecc89f0d5cf3"
   }
  ]
 }
